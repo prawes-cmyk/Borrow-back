@@ -1,0 +1,2764 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบยืม-คืน-เบิกอุปกรณ์ประจำภาควิชา</title>
+    <!-- Google Fonts: Sarabun -->
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <!-- SweetAlert2 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11.10.5/dist/sweetalert2.min.css" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: #f4f6f9;
+            color: #333;
+            min-height: 100vh;
+        }
+        .navbar-brand img {
+            max-height: 45px;
+            object-fit: contain;
+        }
+        .card {
+            border: none;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .card-hover:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+        }
+        .badge-status {
+            font-weight: 500;
+            padding: 0.5em 0.8em;
+            border-radius: 20px;
+        }
+        
+        /* Blinking Effect for Overdue items */
+        .blink-danger {
+            animation: blink-animation 1s steps(5, start) infinite;
+            -webkit-animation: blink-animation 1s steps(5, start) infinite;
+        }
+        @keyframes blink-animation {
+            to {
+                visibility: hidden;
+            }
+        }
+        @-webkit-keyframes blink-animation {
+            to {
+                visibility: hidden;
+            }
+        }
+        
+        .overdue-alert-card {
+            border-left: 5px solid #dc3545;
+            background-color: #fff5f5;
+        }
+        .nav-pills .nav-link.active {
+            background-color: #0d6efd;
+            font-weight: 600;
+        }
+        .sidebar {
+            background: #fff;
+            border-radius: 12px;
+            padding: 15px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+        .thumbnail-container {
+            width: 100%;
+            height: 180px;
+            background-color: #e9ecef;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            border-radius: 8px 8px 0 0;
+        }
+        .thumbnail-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .user-badge {
+            background-color: #e2eafc;
+            color: #1d3557;
+            font-weight: 600;
+        }
+
+        /* Login Screen Layout */
+        .login-body {
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+        }
+        .login-container {
+            max-width: 480px;
+            width: 100%;
+            padding: 15px;
+        }
+        .login-card {
+            background: #ffffff;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+        .login-header {
+            background-color: #111827;
+            color: #ffffff;
+            padding: 2.5rem 2rem;
+            text-align: center;
+        }
+        .login-form-wrapper {
+            padding: 2.5rem 2rem;
+        }
+        .demo-account-chip {
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .demo-account-chip:hover {
+            transform: scale(1.03);
+            box-shadow: 0 3px 8px rgba(0,0,0,0.15);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ============================================== -->
+    <!-- VIEW A: LOGIN SCREEN -->
+    <!-- ============================================== -->
+    <div id="loginView" class="login-body">
+        <div class="login-container">
+            <div class="login-card">
+                <div class="login-header">
+                    <img id="loginLogo" src="https://placehold.co/180x60/1f2937/ffffff?text=E-Borrow" alt="System Logo" class="mb-3 rounded p-1 bg-white" style="max-height: 55px;">
+                    <h4 class="fw-bold mb-1" id="loginSystemTitle">ระบบยืม-คืน-เบิกอุปกรณ์</h4>
+                    <p class="text-white-50 small mb-0">กรุณาเข้าสู่ระบบเพื่อดำเนินการต่อ</p>
+                </div>
+                
+                <div class="login-form-wrapper">
+                    <form id="loginForm" onsubmit="event.preventDefault(); handleLogin();">
+                        <div class="mb-3">
+                            <label for="loginUsername" class="form-label fw-bold text-muted small">ชื่อผู้ใช้งาน (Username)</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light border-end-0"><i class="fa-solid fa-user text-muted"></i></span>
+                                <input type="text" class="form-control bg-light border-start-0" id="loginUsername" required placeholder="กรอกชื่อผู้ใช้">
+                            </div>
+                        </div>
+                        
+                        <div class="mb-4">
+                            <label for="loginPassword" class="form-label fw-bold text-muted small">รหัสผ่าน (Password)</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light border-end-0"><i class="fa-solid fa-lock text-muted"></i></span>
+                                <input type="password" class="form-control bg-light border-start-0" id="loginPassword" required placeholder="กรอกรหัสผ่าน">
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100 py-2.5 fw-bold mb-3 shadow">
+                            <i class="fa-solid fa-sign-in-alt me-1"></i> เข้าสู่ระบบ
+                        </button>
+                    </form>
+
+                    <!-- Quick Demo Credentials for easier evaluation -->
+                    <div class="mt-4 border-top pt-3">
+                        <h6 class="text-muted fw-bold small mb-2"><i class="fa-solid fa-circle-nodes me-1 text-primary"></i> เลือกบัญชีจำลองเพื่อทดสอบสิทธิ์</h6>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <div class="demo-account-chip border rounded p-2 text-center bg-light" onclick="quickFillLogin('superadmin', '123')">
+                                    <div class="fw-bold text-danger small"><i class="fa-solid fa-shield-halved"></i> SuperAdmin</div>
+                                    <span class="text-muted small fs-7">ผู้ดูแลระบบกลาง</span>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="demo-account-chip border rounded p-2 text-center bg-light" onclick="quickFillLogin('admin_comp', '123')">
+                                    <div class="fw-bold text-primary small"><i class="fa-solid fa-user-gear"></i> Admin (คอมฯ)</div>
+                                    <span class="text-muted small fs-7">เจ้าหน้าที่ภาคคอมฯ</span>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="demo-account-chip border rounded p-2 text-center bg-light" onclick="quickFillLogin('admin_phys', '123')">
+                                    <div class="fw-bold text-success small"><i class="fa-solid fa-user-gear"></i> Admin (ฟิสิกส์)</div>
+                                    <span class="text-muted small fs-7">เจ้าหน้าที่ภาคฟิสิกส์</span>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="demo-account-chip border rounded p-2 text-center bg-light" onclick="quickFillLogin('user_comp', '123')">
+                                    <div class="fw-bold text-secondary small"><i class="fa-solid fa-user"></i> User (คอมฯ)</div>
+                                    <span class="text-muted small fs-7">ผู้ใช้นิสิต/ดูอย่างเดียว</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================== -->
+    <!-- VIEW B: MAIN SYSTEM APPLICATION (HIDDEN BY DEFAULT) -->
+    <!-- ============================================== -->
+    <div id="appView" style="display: none;">
+        
+        <!-- Top Navigation Bar -->
+        <nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm">
+            <div class="container">
+                <a class="navbar-brand d-flex align-items-center" href="#" onclick="showSection('home')">
+                    <img id="systemLogo" src="" alt="System Logo" class="me-2 rounded bg-white p-1">
+                    <span id="systemNameText" class="fs-5 fw-bold">กำลังโหลดระบบ...</span>
+                </a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="navbarNav">
+                    <ul class="navbar-nav ms-auto align-items-center">
+                        <li class="nav-item">
+                            <a class="nav-link active" href="#" id="navHome" onclick="showSection('home')">
+                                <i class="fa-solid fa-house me-1"></i> หน้าแรก
+                            </a>
+                        </li>
+                        <li class="nav-item" id="navAdminWrapper" style="display: none;">
+                            <a class="nav-link" href="#" id="navAdmin" onclick="showSection('admin')">
+                                <i class="fa-solid fa-sliders me-1"></i> จัดการระบบ
+                            </a>
+                        </li>
+                        
+                        <li class="nav-item dropdown ms-3">
+                            <a class="nav-link dropdown-toggle btn btn-outline-light btn-sm text-white px-3" href="#" id="authDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="fa-solid fa-user-circle me-1"></i> <span id="currentUserName">ผู้เยี่ยมชม</span>
+                            </a>
+                            <ul class="dropdown-menu dropdown-menu-end shadow" aria-labelledby="authDropdown">
+                                <li><h6 class="dropdown-header">บัญชีผู้ใช้ปัจจุบัน</h6></li>
+                                <li><a class="dropdown-item disabled text-dark" href="#" id="dropdownUserRole">บทบาท: -</a></li>
+                                <li><a class="dropdown-item disabled text-dark" href="#" id="dropdownUserDept">สังกัด: -</a></li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li><a class="dropdown-item text-danger fw-bold" href="#" onclick="logout()"><i class="fa-solid fa-sign-out-alt me-2"></i>ออกจากระบบ</a></li>
+                            </ul>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Main Container -->
+        <div class="container my-4">
+            
+            <!-- Quick Information Panel -->
+            <div class="alert alert-info d-flex justify-content-between align-items-center shadow-sm" role="alert">
+                <div>
+                    <i class="fa-solid fa-circle-info me-2"></i>
+                    <span>ขณะนี้คุณล็อกอินในฐานะ: <strong class="badge bg-primary text-wrap fs-6" id="currentUserBadge">SuperAdmin</strong> </span>
+                    <span class="ms-2" id="userDeptScopeText">สังกัด: <strong class="text-dark">ทุกภาควิชา (ส่วนกลาง)</strong></span>
+                </div>
+                <div class="text-muted small d-none d-md-block">
+                    <i class="fa-solid fa-clock me-1"></i> อัปเดตข้อมูลแบบเรียลไทม์
+                </div>
+            </div>
+
+            <!-- ============================================== -->
+            <!-- SECTION 1: HOME & DASHBOARD -->
+            <!-- ============================================== -->
+            <div id="sectionHome">
+                
+                <!-- Dashboard Cards -->
+                <div class="row g-3 mb-4">
+                    <div class="col-md-3">
+                        <div class="card card-hover bg-white text-dark h-100 p-3">
+                            <div class="d-flex align-items-center justify-content-between">
+                                <div>
+                                    <h6 class="text-muted mb-1">อุปกรณ์ทั้งหมดในระบบ</h6>
+                                    <h2 class="fw-bold mb-0" id="statTotal">0</h2>
+                                </div>
+                                <div class="bg-primary bg-opacity-10 text-primary p-3 rounded-circle">
+                                    <i class="fa-solid fa-cubes fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card card-hover bg-white text-dark h-100 p-3">
+                            <div class="d-flex align-items-center justify-content-between">
+                                <div>
+                                    <h6 class="text-muted mb-1">ยอดพร้อมใช้งาน</h6>
+                                    <h2 class="fw-bold text-success mb-0" id="statAvailable">0</h2>
+                                </div>
+                                <div class="bg-success bg-opacity-10 text-success p-3 rounded-circle">
+                                    <i class="fa-solid fa-circle-check fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card card-hover bg-white text-dark h-100 p-3">
+                            <div class="d-flex align-items-center justify-content-between">
+                                <div>
+                                    <h6 class="text-muted mb-1">ถูกยืมไปใช้งาน</h6>
+                                    <h2 class="fw-bold text-warning mb-0" id="statBorrowed">0</h2>
+                                </div>
+                                <div class="bg-warning bg-opacity-10 text-warning p-3 rounded-circle">
+                                    <i class="fa-solid fa-handshake fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card card-hover bg-white text-dark h-100 p-3">
+                            <div class="d-flex align-items-center justify-content-between">
+                                <div>
+                                    <h6 class="text-muted mb-1">เกินกำหนดส่งคืน</h6>
+                                    <h2 class="fw-bold text-danger mb-0 d-flex align-items-center" id="statOverdueBox">
+                                        <span id="statOverdue">0</span>
+                                        <span id="overdueBlinker" class="badge bg-danger ms-2 blink-danger text-white fs-6" style="display:none;">OVERDUE!</span>
+                                    </h2>
+                                </div>
+                                <div class="bg-danger bg-opacity-10 text-danger p-3 rounded-circle">
+                                    <i class="fa-solid fa-triangle-exclamation fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Overdue Flashing Warning Banner -->
+                <div id="overdueAlertBanner" class="card overdue-alert-card mb-4 p-3 d-none">
+                    <div class="d-flex align-items-center">
+                        <div class="text-danger me-3 blink-danger">
+                            <i class="fa-solid fa-circle-exclamation fa-2x"></i>
+                        </div>
+                        <div>
+                            <h5 class="text-danger fw-bold mb-1">มีรายการยืมที่เกินกำหนดส่งคืน!</h5>
+                            <p class="mb-0 text-muted small">โปรดติดต่อผู้ยืมเพื่อขอรับอุปกรณ์คืนโดยด่วน รายชื่อผู้ค้างส่งคืนจะกะพริบเป็นสีแดงในระบบ</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Search and Filter Controls -->
+                <div class="card mb-4 p-3">
+                    <div class="row g-2 align-items-center">
+                        <div class="col-md-5">
+                            <div class="input-group">
+                                <span class="input-group-text bg-white"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
+                                <input type="text" class="form-control" id="searchKeyword" oninput="renderHomeEquipments()" placeholder="ค้นหาชื่ออุปกรณ์ รหัส หรือหมวดหมู่...">
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <select class="form-select" id="filterCategory" onchange="renderHomeEquipments()">
+                                <option value="">-- ทุกหมวดหมู่ --</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3" id="superadminDeptFilterWrapper">
+                            <select class="form-select" id="filterDepartment" onchange="renderHomeEquipments()">
+                                <option value="">-- ทุกภาควิชา (SuperAdmin Only) --</option>
+                            </select>
+                        </div>
+                        <div class="col-md-1">
+                            <button class="btn btn-outline-secondary w-100 d-block" onclick="resetFilters()">
+                                <i class="fa-solid fa-rotate-left"></i> รีเซ็ต
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Equipment Catalog Title -->
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h4 class="fw-bold mb-0 text-dark"><i class="fa-solid fa-box-archive me-2 text-primary"></i>รายการอุปกรณ์ระบบยืม-เบิก</h4>
+                    <span class="badge bg-secondary px-3 py-2" id="itemsCountText">พบ 0 รายการ</span>
+                </div>
+
+                <!-- Equipment Grid -->
+                <div class="row g-4" id="equipmentContainer">
+                    <!-- Equipment Cards rendered by JavaScript -->
+                </div>
+
+            </div>
+
+            <!-- ============================================== -->
+            <!-- SECTION 2: ADMINISTRATION PORTAL -->
+            <!-- ============================================== -->
+            <div id="sectionAdmin" style="display: none;">
+                <div class="row">
+                    <!-- Sidebar Tabs Navigation -->
+                    <div class="col-lg-3 mb-4">
+                        <div class="sidebar sticky-lg-top" style="top: 85px;">
+                            <h5 class="fw-bold border-bottom pb-2 mb-3 text-primary">
+                                <i class="fa-solid fa-gears me-2"></i>แผงจัดการระบบ
+                            </h5>
+                            <div class="nav flex-column nav-pills" id="v-pills-tab" role="tablist" aria-orientation="vertical">
+                                <button class="nav-link active text-start mb-2" id="tab-sysname-btn" data-bs-toggle="pill" data-bs-target="#tab-sysname" type="button" role="tab">
+                                    <i class="fa-solid fa-font me-2"></i>1. ชื่อระบบรายภาควิชา
+                                </button>
+                                <button class="nav-link text-start mb-2" id="tab-logo-btn" data-bs-toggle="pill" data-bs-target="#tab-logo" type="button" role="tab">
+                                    <i class="fa-solid fa-image me-2"></i>2. อัปโหลดโลโก้รายภาควิชา
+                                </button>
+                                <button class="nav-link text-start mb-2" id="tab-dept-btn" data-bs-toggle="pill" data-bs-target="#tab-dept" type="button" role="tab">
+                                    <i class="fa-solid fa-building me-2"></i>3. เพิ่มภาควิชา (SuperAdmin)
+                                </button>
+                                <button class="nav-link text-start mb-2" id="tab-cat-btn" data-bs-toggle="pill" data-bs-target="#tab-cat" type="button" role="tab">
+                                    <i class="fa-solid fa-tags me-2"></i>4. เพิ่มหมวดหมู่
+                                </button>
+                                <button class="nav-link text-start mb-2" id="tab-item-btn" data-bs-toggle="pill" data-bs-target="#tab-item" type="button" role="tab">
+                                    <i class="fa-solid fa-laptop-medical me-2"></i>5. เพิ่มอุปกรณ์
+                                </button>
+                                <button class="nav-link text-start mb-2" id="tab-usersuper-btn" data-bs-toggle="pill" data-bs-target="#tab-usersuper" type="button" role="tab">
+                                    <i class="fa-solid fa-user-shield me-2"></i>6. เพิ่ม User (SuperAdmin)
+                                </button>
+                                <button class="nav-link text-start mb-2" id="tab-useradmin-btn" data-bs-toggle="pill" data-bs-target="#tab-useradmin" type="button" role="tab">
+                                    <i class="fa-solid fa-user-pen me-2"></i>7. เพิ่ม User (Admin)
+                                </button>
+                                <button class="nav-link text-start mb-2" id="tab-records-btn" data-bs-toggle="pill" data-bs-target="#tab-records" type="button" role="tab">
+                                    <i class="fa-solid fa-clipboard-list me-2"></i>8. ประวัติยืม-คืน-เบิก
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tab Contents Container -->
+                    <div class="col-lg-9">
+                        <div class="tab-content" id="v-pills-tabContent">
+                            
+                            <!-- Tab 1: System Name -->
+                            <div class="tab-pane fade show active card p-4" id="tab-sysname" role="tabpanel">
+                                <h4 class="fw-bold text-dark mb-3 border-bottom pb-2">1. จัดการชื่อระบบประจำภาควิชา</h4>
+                                <p class="text-muted small">ปรับแต่งชื่อระบบยืม-คืน-เบิก เพื่อให้ระบบแสดงชื่อเฉพาะที่แตกต่างกันในแต่ละภาควิชา</p>
+                                
+                                <div class="mb-3" id="sysnameTargetSelectGroup" style="display: none;">
+                                    <label for="selectSysnameTarget" class="form-label fw-bold text-primary"><i class="fa-solid fa-circle-nodes me-1"></i> เลือกสิทธิ์ขอบเขตของชื่อระบบที่ต้องการปรับปรุง</label>
+                                    <select class="form-select border-primary" id="selectSysnameTarget" onchange="onSysnameTargetChange()">
+                                        <!-- Loaded dynamically: Central + All Departments -->
+                                    </select>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label for="inputSystemName" class="form-label fw-bold">ชื่อระบบ (แสดงที่แถบเมนูด้านบนสุด)</label>
+                                    <input type="text" class="form-control form-control-lg" id="inputSystemName" placeholder="เช่น ระบบยืม-คืน-เบิกอุปกรณ์ ภาควิชาคอมพิวเตอร์">
+                                </div>
+                                <button class="btn btn-primary px-4" onclick="saveSystemName()">
+                                    <i class="fa-solid fa-floppy-disk me-1"></i> บันทึกการเปลี่ยนแปลงชื่อระบบ
+                                </button>
+                            </div>
+
+                            <!-- Tab 2: Logo Upload -->
+                            <div class="tab-pane fade card p-4" id="tab-logo" role="tabpanel">
+                                <h4 class="fw-bold text-dark mb-3 border-bottom pb-2">2. อัปโหลดโลโก้ระบบประจำภาควิชา (Logo)</h4>
+                                <p class="text-muted small">อัปโหลดภาพตราสัญลักษณ์เฉพาะของแต่ละภาควิชา เพื่อสร้างความแตกต่างทางอัตลักษณ์ได้อย่างสมบูรณ์</p>
+                                
+                                <div class="mb-3" id="logoTargetSelectGroup" style="display: none;">
+                                    <label for="selectLogoTarget" class="form-label fw-bold text-success"><i class="fa-solid fa-circle-nodes me-1"></i> เลือกสิทธิ์ขอบเขตโลโก้ที่ต้องการปรับปรุง</label>
+                                    <select class="form-select border-success" id="selectLogoTarget" onchange="onLogoTargetChange()">
+                                        <!-- Loaded dynamically -->
+                                    </select>
+                                </div>
+
+                                <div class="row align-items-center">
+                                    <div class="col-md-4 text-center mb-3 mb-md-0">
+                                        <div class="border p-3 rounded bg-light">
+                                            <h6 class="text-muted small">ตราโลโก้ตัวอย่าง</h6>
+                                            <img id="logoPreview" src="" alt="Logo Preview" class="img-fluid rounded border shadow-sm my-2 bg-white p-2" style="max-height: 80px;">
+                                        </div>
+                                    </div>
+                                    <div class="col-md-8">
+                                        <div class="mb-3">
+                                            <label for="inputLogoFile" class="form-label fw-bold">เลือกไฟล์โลโก้เครื่องใหม่</label>
+                                            <input class="form-control" type="file" id="inputLogoFile" accept="image/*" onchange="previewUploadedLogo(event)">
+                                            <div class="form-text">รองรับไฟล์ JPG, PNG, GIF สัดส่วนแนวราบเหมาะสมที่สุด (ความสูงแนะนำ 50px)</div>
+                                        </div>
+                                        <button class="btn btn-primary px-4" onclick="saveLogo()">
+                                            <i class="fa-solid fa-cloud-arrow-up me-1"></i> บันทึกโลโก้ใหม่
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Tab 3: Add Department (SuperAdmin) -->
+                            <div class="tab-pane fade card p-4" id="tab-dept" role="tabpanel">
+                                <h4 class="fw-bold text-dark mb-3 border-bottom pb-2">3. จัดการภาควิชา <span class="badge bg-danger fs-6 align-middle">SuperAdmin Only</span></h4>
+                                <div id="superAdminDeptNotice" class="alert alert-warning d-none">
+                                    <i class="fa-solid fa-triangle-exclamation me-1"></i> เฉพาะผู้ใช้งานสิทธิ์ **SuperAdmin** เท่านั้นที่สามารถเพิ่ม/ลบ/แก้ไขภาควิชาได้
+                                </div>
+                                <form id="formDept" onsubmit="event.preventDefault(); saveDepartment();" class="mb-4">
+                                    <input type="hidden" id="editDeptId">
+                                    <div class="row g-2 align-items-end">
+                                        <div class="col-md-8">
+                                            <label for="inputDeptName" class="form-label fw-bold">ชื่อภาควิชา</label>
+                                            <input type="text" class="form-control" id="inputDeptName" placeholder="เช่น ภาควิชาวิทยาการคอมพิวเตอร์" required>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <button class="btn btn-success w-100" type="submit" id="btnSaveDept">
+                                                <i class="fa-solid fa-plus me-1"></i> เพิ่มภาควิชา
+                                            </button>
+                                        </div>
+                                    </div>
+                                </form>
+
+                                <div class="table-responsive">
+                                    <table class="table table-bordered table-striped align-middle">
+                                        <thead class="table-dark">
+                                            <tr>
+                                                <th style="width: 80px;">ลำดับ</th>
+                                                <th>ชื่อภาควิชา</th>
+                                                <th style="width: 150px; text-align: center;">จัดการ</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="deptTableBody">
+                                            <!-- Rendered dynamically -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <!-- Tab 4: Add Category -->
+                            <div class="tab-pane fade card p-4" id="tab-cat" role="tabpanel">
+                                <h4 class="fw-bold text-dark mb-3 border-bottom pb-2">4. จัดการหมวดหมู่อุปกรณ์</h4>
+                                
+                                <!-- Notice Scope -->
+                                <div class="alert alert-secondary small py-2 mb-3">
+                                    <i class="fa-solid fa-compass me-1"></i> คุณกำลังจัดการหมวดหมู่สำหรับ: <strong id="catScopeText">ภาควิชาของคุณ</strong>
+                                </div>
+
+                                <form id="formCategory" onsubmit="event.preventDefault(); saveCategory();" class="mb-4">
+                                    <input type="hidden" id="editCatId">
+                                    <div class="row g-2 align-items-end">
+                                        <!-- SuperAdmin can choose department, Admin is locked -->
+                                        <div class="col-md-4" id="catDeptSelectGroup">
+                                            <label for="inputCatDept" class="form-label fw-bold">ภาควิชา</label>
+                                            <select class="form-select" id="inputCatDept">
+                                                <!-- Dyn loaded -->
+                                            </select>
+                                        </div>
+                                        <div class="col-md-5">
+                                            <label for="inputCatName" class="form-label fw-bold">ชื่อหมวดหมู่</label>
+                                            <input type="text" class="form-control" id="inputCatName" placeholder="เช่น อุปกรณ์ไอที, เครื่องมือเคมี" required>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <button class="btn btn-success w-100" type="submit" id="btnSaveCat">
+                                                <i class="fa-solid fa-plus me-1"></i> เพิ่มหมวดหมู่
+                                            </button>
+                                        </div>
+                                    </div>
+                                </form>
+
+                                <div class="table-responsive">
+                                    <table class="table table-bordered table-striped align-middle">
+                                        <thead class="table-dark">
+                                            <tr>
+                                                <th style="width: 80px;">ลำดับ</th>
+                                                <th>ภาควิชา</th>
+                                                <th>ชื่อหมวดหมู่</th>
+                                                <th style="width: 150px; text-align: center;">จัดการ</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="catTableBody">
+                                            <!-- Rendered dynamically -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <!-- Tab 5: Add Equipment -->
+                            <div class="tab-pane fade card p-4" id="tab-item" role="tabpanel">
+                                <h4 class="fw-bold text-dark mb-3 border-bottom pb-2">5. จัดการอุปกรณ์</h4>
+                                
+                                <form id="formEquipment" onsubmit="event.preventDefault(); saveEquipment();" class="mb-4">
+                                    <input type="hidden" id="editEqId">
+                                    <div class="row g-3">
+                                        <div class="col-md-6" id="eqDeptSelectGroup">
+                                            <label for="inputEqDept" class="form-label fw-bold">ภาควิชา</label>
+                                            <select class="form-select" id="inputEqDept" onchange="updateCatDropdownForEqForm()">
+                                                <!-- Loaded dynamically -->
+                                            </select>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label for="inputEqCat" class="form-label fw-bold">หมวดหมู่อุปกรณ์</label>
+                                            <select class="form-select" id="inputEqCat" required>
+                                                <option value="">-- กรุณาเลือกหมวดหมู่ --</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label for="inputEqName" class="form-label fw-bold">ชื่ออุปกรณ์</label>
+                                            <input type="text" class="form-control" id="inputEqName" placeholder="เช่น โน้ตบุ๊ค Dell Latitude" required>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label for="inputEqStock" class="form-label fw-bold">จำนวนที่มีทั้งหมด</label>
+                                            <input type="number" class="form-control" id="inputEqStock" min="1" value="5" required>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label for="inputEqCode" class="form-label fw-bold">รหัสครุภัณฑ์ (ถ้ามี)</label>
+                                            <input type="text" class="form-control" id="inputEqCode" placeholder="เช่น COM-69-001">
+                                        </div>
+                                        <div class="col-md-12">
+                                            <label for="inputEqImageUrl" class="form-label fw-bold">รูปภาพอุปกรณ์ (URL รูปภาพ หรือปล่อยว่างเพื่อใช้รูปทดแทน)</label>
+                                            <input type="url" class="form-control" id="inputEqImageUrl" placeholder="https://example.com/image.png">
+                                            <span class="form-text">สามารถระบุลิงก์รูปภาพออนไลน์ที่ใช้ได้ทั่วไป</span>
+                                        </div>
+                                        <div class="col-md-12 text-end">
+                                            <button class="btn btn-success px-4" type="submit" id="btnSaveEq">
+                                                <i class="fa-solid fa-floppy-disk me-1"></i> บันทึกอุปกรณ์
+                                            </button>
+                                            <button class="btn btn-secondary px-3 ms-2" type="button" onclick="resetEqForm()">ยกเลิก</button>
+                                        </div>
+                                    </div>
+                                </form>
+
+                                <div class="table-responsive">
+                                    <table class="table table-bordered table-striped align-middle">
+                                        <thead class="table-dark">
+                                            <tr>
+                                                <th style="width: 80px;">รูปภาพ</th>
+                                                <th>ภาควิชา</th>
+                                                <th>ชื่ออุปกรณ์ (รหัส)</th>
+                                                <th>หมวดหมู่</th>
+                                                <th style="width: 100px; text-align: center;">คงเหลือ/ทั้งหมด</th>
+                                                <th style="width: 150px; text-align: center;">จัดการ</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="eqTableBody">
+                                            <!-- Rendered dynamically -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <!-- Tab 6: Add User (SuperAdmin) -->
+                            <div class="tab-pane fade card p-4" id="tab-usersuper" role="tabpanel">
+                                <h4 class="fw-bold text-dark mb-3 border-bottom pb-2">6. จัดการผู้ใช้งานระบบ <span class="badge bg-danger fs-6 align-middle">SuperAdmin Only</span></h4>
+                                <div id="superAdminUserNotice" class="alert alert-warning d-none">
+                                    <i class="fa-solid fa-triangle-exclamation me-1"></i> เมนูนี้สำหรับผู้ดูแลระบบสูงสุด (SuperAdmin) เพื่อสร้างบัญชีให้ครอบคลุมทุกภาควิชา
+                                </div>
+                                <form id="formUserSuper" onsubmit="event.preventDefault(); saveUserSuper();" class="mb-4">
+                                    <input type="hidden" id="editUserSuperId">
+                                    <div class="row g-3">
+                                        <div class="col-md-6">
+                                            <label for="inputUsName" class="form-label fw-bold">ชื่อ-นามสกุล</label>
+                                            <input type="text" class="form-control" id="inputUsName" required placeholder="เช่น นายวิทยา มั่นคง">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label for="inputUsUsername" class="form-label fw-bold">ชื่อผู้ใช้งาน (Username สำหรับล็อกอิน)</label>
+                                            <input type="text" class="form-control" id="inputUsUsername" required placeholder="เช่น wittaya_m">
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label for="inputUsDept" class="form-label fw-bold">ภาควิชาสังกัด</label>
+                                            <select class="form-select" id="inputUsDept" required>
+                                                <!-- Dynamically filled, including 'All' for SuperAdmin -->
+                                                <option value="all">ส่วนกลาง (SuperAdmin)</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label for="inputUsPassword" class="form-label fw-bold">รหัสผ่าน</label>
+                                            <input type="password" class="form-control" id="inputUsPassword" required placeholder="ระบุรหัสผ่าน">
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label for="inputUsRole" class="form-label fw-bold">ระดับสิทธิ์ (Role)</label>
+                                            <select class="form-select" id="inputUsRole" required>
+                                                <option value="SuperAdmin">SuperAdmin</option>
+                                                <option value="Admin">Admin (เจ้าหน้าที่)</option>
+                                                <option value="User">User (นักศึกษา/บุคคลทั่วไป)</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-12 text-end">
+                                            <button class="btn btn-success px-4" type="submit" id="btnSaveUsSuper">
+                                                <i class="fa-solid fa-user-plus me-1"></i> บันทึกผู้ใช้งาน
+                                            </button>
+                                            <button class="btn btn-secondary px-3 ms-2" type="button" onclick="resetUserSuperForm()">ยกเลิก</button>
+                                        </div>
+                                    </div>
+                                </form>
+
+                                <div class="table-responsive">
+                                    <table class="table table-bordered table-striped align-middle">
+                                        <thead class="table-dark">
+                                            <tr>
+                                                <th>ชื่อ-นามสกุล</th>
+                                                <th>Username</th>
+                                                <th>ภาควิชา</th>
+                                                <th>ระดับสิทธิ์</th>
+                                                <th style="width: 150px; text-align: center;">จัดการ</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="userSuperTableBody">
+                                            <!-- Rendered dynamically -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <!-- Tab 7: Add User (Admin) -->
+                            <div class="tab-pane fade card p-4" id="tab-useradmin" role="tabpanel">
+                                <h4 class="fw-bold text-dark mb-3 border-bottom pb-2">7. จัดการผู้ใช้งานในภาควิชา <span class="badge bg-primary fs-6 align-middle">Admin Only</span></h4>
+                                
+                                <div class="alert alert-info py-2 small mb-3">
+                                    <i class="fa-solid fa-users me-1"></i> ในฐานะเจ้าหน้าที่ภาควิชา คุณสามารถเพิ่มและจัดการบัญชีผู้ใช้เฉพาะ **ภายในภาควิชาของคุณเท่านั้น**
+                                </div>
+
+                                <form id="formUserAdmin" onsubmit="event.preventDefault(); saveUserAdmin();" class="mb-4">
+                                    <input type="hidden" id="editUserAdminId">
+                                    <div class="row g-3">
+                                        <div class="col-md-6">
+                                            <label for="inputUaName" class="form-label fw-bold">ชื่อ-นามสกุล</label>
+                                            <input type="text" class="form-control" id="inputUaName" required placeholder="เช่น นศ. สมใจ ดีจริง">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label for="inputUaUsername" class="form-label fw-bold">Username</label>
+                                            <input type="text" class="form-control" id="inputUaUsername" required placeholder="เช่น somjai_d">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label for="inputUaPassword" class="form-label fw-bold">รหัสผ่าน</label>
+                                            <input type="password" class="form-control" id="inputUaPassword" required placeholder="กำหนดรหัสผ่าน">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label for="inputUaRole" class="form-label fw-bold">ระดับสิทธิ์</label>
+                                            <select class="form-select" id="inputUaRole" required>
+                                                <option value="Admin">Admin (เจ้าหน้าที่ร่วม)</option>
+                                                <option value="User" selected>User (ผู้เยี่ยมชม/สิทธิ์ยืม-เบิกโดยผ่านอนุมัติ)</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-12 text-end">
+                                            <button class="btn btn-success px-4" type="submit" id="btnSaveUsAdmin">
+                                                <i class="fa-solid fa-floppy-disk me-1"></i> บันทึกผู้ใช้งานเฉพาะภาควิชา
+                                            </button>
+                                            <button class="btn btn-secondary px-3 ms-2" type="button" onclick="resetUserAdminForm()">ยกเลิก</button>
+                                        </div>
+                                    </div>
+                                </form>
+
+                                <div class="table-responsive">
+                                    <table class="table table-bordered table-striped align-middle">
+                                        <thead class="table-dark">
+                                            <tr>
+                                                <th>ชื่อ-นามสกุล</th>
+                                                <th>Username</th>
+                                                <th>ระดับสิทธิ์</th>
+                                                <th style="width: 150px; text-align: center;">จัดการ</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="userAdminTableBody">
+                                            <!-- Rendered dynamically -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <!-- Tab 8: Edit/Delete Master logs -->
+                            <div class="tab-pane fade card p-4" id="tab-records" role="tabpanel">
+                                <h4 class="fw-bold text-dark mb-3 border-bottom pb-2">8. ประวัติการ ยืม-คืน-เบิก อุปกรณ์ทั้งหมด</h4>
+                                
+                                <!-- Search & Filter Log -->
+                                <div class="row g-2 mb-3">
+                                    <div class="col-md-8">
+                                        <input type="text" class="form-control form-control-sm" id="searchLogKeyword" oninput="renderLogs()" placeholder="ค้นหาชื่อผู้ยืม เบอร์โทรศัพท์ หรือชื่ออุปกรณ์...">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <select class="form-select form-select-sm" id="filterLogType" onchange="renderLogs()">
+                                            <option value="">-- รายการทั้งหมด --</option>
+                                            <option value="borrow">เฉพาะรายการ ยืม</option>
+                                            <option value="withdraw">เฉพาะรายการ เบิก</option>
+                                            <option value="returned">คืนเรียบร้อยแล้ว</option>
+                                            <option value="overdue">เกินกำหนดส่งคืน</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="table-responsive">
+                                    <table class="table table-bordered table-sm align-middle small">
+                                        <thead class="table-dark text-center">
+                                            <tr>
+                                                <th>วันที่ทำรายการ</th>
+                                                <th>ประเภท</th>
+                                                <th>อุปกรณ์</th>
+                                                <th>ผู้ทำรายการ (เบอร์โทร)</th>
+                                                <th>จำนวน</th>
+                                                <th>สถานะ / กำหนดส่ง</th>
+                                                <th>ผู้บันทึก</th>
+                                                <th style="width: 160px;">ดำเนินการ</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="logsTableBody">
+                                            <!-- Rendered dynamically -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ============================================== -->
+    <!-- MODAL: BORROW / WITHDRAW ACTIONS -->
+    <!-- ============================================== -->
+    <div class="modal fade" id="transactionModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="transactionModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header" id="modalHeaderColor">
+                    <h5 class="modal-title text-white fw-bold" id="transactionModalLabel">ยืม/เบิก อุปกรณ์</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <!-- Target Item Info Mini Panel -->
+                    <div class="d-flex align-items-center mb-3 bg-light p-2 rounded">
+                        <img id="modalEqImage" src="" alt="" class="rounded border me-2" style="width: 60px; height: 60px; object-fit: cover;">
+                        <div>
+                            <h6 class="fw-bold mb-0 text-dark" id="modalEqName">ชื่ออุปกรณ์</h6>
+                            <small class="text-muted" id="modalEqMeta">หมวดหมู่: ไอที | คงเหลือ: 10</small>
+                        </div>
+                    </div>
+
+                    <form id="formTransaction" onsubmit="event.preventDefault(); submitTransaction();">
+                        <!-- Hidden inputs -->
+                        <input type="hidden" id="modalEqId">
+                        <input type="hidden" id="modalActionType"> <!-- 'borrow' or 'withdraw' -->
+
+                        <div class="mb-3">
+                            <label for="modalInputName" class="form-label fw-bold">ชื่อ-นามสกุล ผู้ยืม/เบิก <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="modalInputName" required placeholder="กรอกชื่อและนามสกุลจริง">
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="modalInputPhone" class="form-label fw-bold">เบอร์โทรติดต่อ <span class="text-danger">*</span></label>
+                            <input type="tel" class="form-control" id="modalInputPhone" required placeholder="เช่น 0812345678">
+                        </div>
+
+                        <div class="row g-2">
+                            <div class="col-md-6 mb-3">
+                                <label for="modalInputQty" class="form-label fw-bold">จำนวน <span class="text-danger">*</span></label>
+                                <input type="number" class="form-control" id="modalInputQty" min="1" value="1" required>
+                                <small class="text-muted" id="modalMaxQtyText">ยืมได้สูงสุด: 5 ชิ้น</small>
+                            </div>
+                            <div class="col-md-6 mb-3" id="dueDateGroup">
+                                <label for="modalInputDueDate" class="form-label fw-bold">วันที่กำหนดคืน <span class="text-danger">*</span></label>
+                                <input type="date" class="form-control" id="modalInputDueDate">
+                            </div>
+                        </div>
+
+                        <div class="modal-footer px-0 pb-0">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button>
+                            <button type="submit" class="btn text-white px-4 fw-bold" id="modalBtnSubmit">ดำเนินการยืม</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================== -->
+    <!-- MODAL: EQUIPMENT DETAIL & ACTIVE BORROWS -->
+    <!-- ============================================== -->
+    <div class="modal fade" id="detailModal" tabindex="-1" aria-labelledby="detailModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header bg-dark text-white">
+                    <h5 class="modal-title fw-bold" id="detailModalLabel"><i class="fa-solid fa-circle-info me-2 text-primary"></i>รายละเอียดอุปกรณ์</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <!-- Left Panel: Large Image & Meta Info -->
+                        <div class="col-md-5 text-center">
+                            <img id="detailEqImage" src="" alt="" class="img-fluid rounded border mb-3 shadow-sm w-100" style="max-height: 250px; object-fit: cover;">
+                            <div class="p-3 bg-light rounded text-start">
+                                <div class="mb-1"><strong>รหัสครุภัณฑ์:</strong> <span id="detailEqCode" class="text-primary fw-semibold">-</span></div>
+                                <div class="mb-1"><strong>หมวดหมู่:</strong> <span id="detailEqCat" class="text-muted">-</span></div>
+                                <div class="mb-1"><strong>ภาควิชา:</strong> <span id="detailEqDept" class="text-muted">-</span></div>
+                            </div>
+                        </div>
+                        
+                        <!-- Right Panel: Inventory Quick Stats & Trigger Actions -->
+                        <div class="col-md-7 d-flex flex-column justify-content-between">
+                            <div>
+                                <h4 class="fw-bold text-dark mb-3" id="detailEqName">ชื่ออุปกรณ์</h4>
+                                <div class="row g-2 mb-4 text-center">
+                                    <div class="col-4">
+                                        <div class="p-2 border rounded bg-light">
+                                            <div class="small text-muted mb-1">ทั้งหมด</div>
+                                            <div class="fs-4 fw-bold text-dark" id="detailStatTotal">0</div>
+                                        </div>
+                                    </div>
+                                    <div class="col-4">
+                                        <div class="p-2 border rounded bg-success bg-opacity-10 text-success">
+                                            <div class="small text-muted mb-1">พร้อมใช้</div>
+                                            <div class="fs-4 fw-bold" id="detailStatAvailable">0</div>
+                                        </div>
+                                    </div>
+                                    <div class="col-4">
+                                        <div class="p-2 border rounded bg-warning bg-opacity-10 text-warning">
+                                            <div class="small text-muted mb-1">ถูกยืม</div>
+                                            <div class="fs-4 fw-bold" id="detailStatBorrowed">0</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="d-flex gap-2">
+                                <button id="detailBtnBorrow" class="btn btn-primary w-50 py-2.5 fw-bold" onclick="triggerBorrowFromDetail()">
+                                    <i class="fa-solid fa-handshake me-1"></i> ยืมอุปกรณ์
+                                </button>
+                                <button id="detailBtnWithdraw" class="btn btn-success w-50 py-2.5 fw-bold" onclick="triggerWithdrawFromDetail()">
+                                    <i class="fa-solid fa-share me-1"></i> เบิกอุปกรณ์
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Bottom Panel: Real-time active borrowers list with Return Action -->
+                    <div class="mt-4 border-top pt-3">
+                        <h5 class="fw-bold text-dark mb-3"><i class="fa-solid fa-clipboard-list me-2 text-warning"></i>รายการที่ถูกยืมอยู่ในขณะนี้</h5>
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-sm align-middle small mb-0">
+                                <thead class="table-light">
+                                    <tr class="text-center">
+                                        <th>ผู้ยืม (เบอร์โทร)</th>
+                                        <th style="width: 80px;">จำนวน</th>
+                                        <th style="width: 110px;">วันที่ยืม</th>
+                                        <th style="width: 140px;">กำหนดคืน</th>
+                                        <th style="width: 120px;">ดำเนินการ</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="detailActiveBorrowsBody">
+                                    <!-- Populated dynamically via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap 5 Bundle with Popper -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.10.5/dist/sweetalert2.all.min.js"></script>
+
+    <script>
+        
+        // Define standard Mock Databases (Will persist in localStorage if edited)
+        // Separating systemName and logo in each department.
+        const DEFAULT_DEPARTMENTS = [
+            { 
+                id: "dept_1", 
+                name: "ภาควิชาคอมพิวเตอร์", 
+                systemName: "ระบบยืม-คืน-เบิกอุปกรณ์ ภาควิชาคอมพิวเตอร์", 
+                logo: "https://placehold.co/150x50/0d6efd/ffffff?text=CS+Dept" 
+            },
+            { 
+                id: "dept_2", 
+                name: "ภาควิชาฟิสิกส์", 
+                systemName: "คลังยืมอุปกรณ์ครุภัณฑ์และเครื่องมือวัด ภาควิชาฟิสิกส์", 
+                logo: "https://placehold.co/150x50/198754/ffffff?text=PHYSICS" 
+            },
+            { 
+                id: "dept_3", 
+                name: "ภาควิชาเคมี", 
+                systemName: "ระบบเบิกจ่ายวัสดุอุปกรณ์สารเคมี ภาควิชาเคมี", 
+                logo: "https://placehold.co/150x50/dc3545/ffffff?text=CHEMISTRY" 
+            }
+        ];
+
+        const DEFAULT_CATEGORIES = [
+            { id: "cat_1", deptId: "dept_1", name: "อุปกรณ์คอมพิวเตอร์และเน็ตเวิร์ก" },
+            { id: "cat_2", deptId: "dept_1", name: "เครื่องพิมพ์และสแกนเนอร์" },
+            { id: "cat_3", deptId: "dept_2", name: "เครื่องมือวัดทางฟิสิกส์" },
+            { id: "cat_4", deptId: "dept_2", name: "เลนส์และอุปกรณ์แสง" },
+            { id: "cat_5", deptId: "dept_3", name: "สารเคมีทั่วไป" },
+            { id: "cat_6", deptId: "dept_3", name: "เครื่องแก้วแล็บ" }
+        ];
+
+        const DEFAULT_EQUIPMENTS = [
+            { id: "eq_1", deptId: "dept_1", catId: "cat_1", name: "iPad Pro 11-inch (M4)", code: "CS-IPAD-01", stockTotal: 8, stockAvailable: 6, image: "https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?w=400&auto=format&fit=crop&q=60&ixlib=rb-4.0.3" },
+            { id: "eq_2", deptId: "dept_1", catId: "cat_1", name: "Notebook Asus ROG Strix", code: "CS-ROG-03", stockTotal: 5, stockAvailable: 5, image: "https://images.unsplash.com/photo-1603302576837-37561b2e2302?w=400&auto=format&fit=crop&q=60&ixlib=rb-4.0.3" },
+            { id: "eq_3", deptId: "dept_1", catId: "cat_2", name: "3D Printer Creality Ender 3", code: "CS-3DPR-01", stockTotal: 3, stockAvailable: 1, image: "https://images.unsplash.com/photo-1615840287214-7fe58a8f3685?w=400&auto=format&fit=crop&q=60&ixlib=rb-4.0.3" },
+            { id: "eq_4", deptId: "dept_2", catId: "cat_3", name: "Digital Oscilloscope Rigol", code: "PH-OSC-12", stockTotal: 10, stockAvailable: 10, image: "https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=400&auto=format&fit=crop&q=60&ixlib=rb-4.0.3" },
+            { id: "eq_5", deptId: "dept_2", catId: "cat_4", name: "He-Ne Laser Source 632.8nm", code: "PH-LASER-02", stockTotal: 4, stockAvailable: 3, image: "https://images.unsplash.com/photo-1507668077129-56e32842fceb?w=400&auto=format&fit=crop&q=60&ixlib=rb-4.0.3" },
+            { id: "eq_6", deptId: "dept_3", catId: "cat_6", name: "Beaker 250ml Glass Premium", code: "CH-BEAK-50", stockTotal: 40, stockAvailable: 40, image: "https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?w=400&auto=format&fit=crop&q=60&ixlib=rb-4.0.3" }
+        ];
+
+        // 5 Predefined accounts for verification
+        const DEFAULT_USERS = [
+            { id: "user_1", name: "สมชาย ตั้งใจเรียน", username: "superadmin", deptId: "all", password: "123", role: "SuperAdmin" },
+            { id: "user_2", name: "สมศรี รักดี (คอมพิวเตอร์)", username: "admin_comp", deptId: "dept_1", password: "123", role: "Admin" },
+            { id: "user_3", name: "สมศักดิ์ เก่งกล้า (ฟิสิกส์)", username: "admin_phys", deptId: "dept_2", password: "123", role: "Admin" },
+            { id: "user_4", name: "สมร ดีเด่น (คอมพิวเตอร์)", username: "user_comp", deptId: "dept_1", password: "123", role: "User" },
+            { id: "user_5", name: "นิสิต ขยันยิ่ง (ฟิสิกส์)", username: "user_phys", deptId: "dept_2", password: "123", role: "User" }
+        ];
+
+        // Logs contain transactions (Borrow, Withdraw, Return)
+        const DEFAULT_LOGS = [
+            { 
+                id: "log_1", 
+                eqId: "eq_1", 
+                type: "borrow", // 'borrow' or 'withdraw'
+                borrowerName: "นายสมชาย ใจดี", 
+                borrowerPhone: "0898765432", 
+                qty: 2, 
+                dateAdded: "2026-05-10", 
+                dueDate: "2026-05-17", // Overdue in 2026 (Today is May 24, 2026)
+                returned: false, 
+                returnDate: null, 
+                recordedBy: "สมชาย ตั้งใจเรียน",
+                deptId: "dept_1"
+            },
+            { 
+                id: "log_2", 
+                eqId: "eq_3", 
+                type: "borrow", 
+                borrowerName: "นางสาวสมบูรณ์ สุขใจ", 
+                borrowerPhone: "0812345678", 
+                qty: 2, 
+                dateAdded: "2026-05-23", 
+                dueDate: "2026-05-30", // Active borrow, not overdue
+                returned: false, 
+                returnDate: null, 
+                recordedBy: "สมศรี รักดี (คอมพิวเตอร์)",
+                deptId: "dept_1"
+            },
+            { 
+                id: "log_3", 
+                eqId: "eq_5", 
+                type: "borrow", 
+                borrowerName: "ดร.ณัฐพล แสงแก้ว", 
+                borrowerPhone: "0865551212", 
+                qty: 1, 
+                dateAdded: "2026-05-24", 
+                dueDate: "2026-05-31", // Active borrow
+                returned: false, 
+                returnDate: null, 
+                recordedBy: "สมศักดิ์ เก่งกล้า (ฟิสิกส์)",
+                deptId: "dept_2"
+            }
+        ];
+
+        // Load data from LocalStorage or initialize with default
+        let departments = JSON.parse(localStorage.getItem('borrow_depts')) || DEFAULT_DEPARTMENTS;
+        let categories = JSON.parse(localStorage.getItem('borrow_cats')) || DEFAULT_CATEGORIES;
+        let equipments = JSON.parse(localStorage.getItem('borrow_equipments')) || DEFAULT_EQUIPMENTS;
+        let users = JSON.parse(localStorage.getItem('borrow_users')) || DEFAULT_USERS;
+        let logs = JSON.parse(localStorage.getItem('borrow_logs')) || DEFAULT_LOGS;
+
+        // Migrating / Safeguarding data inside localStorage: verify departments have systemName & logo
+        departments.forEach(dept => {
+            const match = DEFAULT_DEPARTMENTS.find(d => d.id === dept.id);
+            if (match) {
+                if (!dept.systemName) dept.systemName = match.systemName;
+                if (!dept.logo) dept.logo = match.logo;
+            } else {
+                if (!dept.systemName) dept.systemName = `ระบบยืม-คืน-เบิกอุปกรณ์ ${dept.name}`;
+                if (!dept.logo) dept.logo = `https://placehold.co/150x50/475569/ffffff?text=${encodeURIComponent(dept.name)}`;
+            }
+        });
+
+        // Branding settings (Central fallback for SuperAdmin View)
+        let centralSystemName = localStorage.getItem('borrow_central_system_name') || "ระบบยืม-คืน-เบิกอุปกรณ์ (ส่วนกลาง)";
+        let centralSystemLogo = localStorage.getItem('borrow_central_system_logo') || "https://placehold.co/150x50/111827/ffffff?text=Central";
+
+        // Active user state
+        let currentUser = null;
+        // Keep track of the active equipment opened in detailed view modal
+        let activeDetailEqId = null;
+
+        // Auto Save to localStorage
+        function saveToStorage() {
+            localStorage.setItem('borrow_depts', JSON.stringify(departments));
+            localStorage.setItem('borrow_cats', JSON.stringify(categories));
+            localStorage.setItem('borrow_equipments', JSON.stringify(equipments));
+            localStorage.setItem('borrow_users', JSON.stringify(users));
+            localStorage.setItem('borrow_logs', JSON.stringify(logs));
+            localStorage.setItem('borrow_central_system_name', centralSystemName);
+            localStorage.setItem('borrow_central_system_logo', centralSystemLogo);
+        }
+
+        window.onload = function() {
+            // Check if there's an existing session in sessionStorage
+            const savedSession = sessionStorage.getItem('logged_in_user_session');
+            if (savedSession) {
+                const sessionUser = JSON.parse(savedSession);
+                // Verify the user still exists in the local database
+                const verifiedUser = users.find(u => u.id === sessionUser.id);
+                if (verifiedUser) {
+                    currentUser = verifiedUser;
+                    enterApp();
+                    return;
+                }
+            }
+            
+            // Otherwise, show Login Screen and set default central branding to login page
+            showLoginView();
+        };
+
+        // Render Login View Specific Layout
+        function showLoginView() {
+            document.getElementById('loginView').style.display = 'flex';
+            document.getElementById('appView').style.display = 'none';
+            document.getElementById('loginLogo').src = centralSystemLogo;
+            document.getElementById('loginSystemTitle').innerText = centralSystemName;
+        }
+
+        // Quick helper to auto fill and submit credentials
+        function quickFillLogin(username, password) {
+            document.getElementById('loginUsername').value = username;
+            document.getElementById('loginPassword').value = password;
+            handleLogin();
+        }
+
+        // Authenticate User credentials
+        function handleLogin() {
+            const userInp = document.getElementById('loginUsername').value.trim();
+            const passInp = document.getElementById('loginPassword').value;
+
+            if (!userInp || !passInp) {
+                Swal.fire('ข้อผิดพลาด', 'กรุณากรอกข้อมูลเข้าสู่ระบบให้ครบถ้วน', 'warning');
+                return;
+            }
+
+            // Find matching user
+            const foundUser = users.find(u => u.username.toLowerCase() === userInp.toLowerCase() && u.password === passInp);
+
+            if (foundUser) {
+                currentUser = foundUser;
+                // Store session to avoid logout on refresh
+                sessionStorage.setItem('logged_in_user_session', JSON.stringify(foundUser));
+                
+                Swal.fire({
+                    icon: 'success',
+                    title: 'เข้าสู่ระบบสำเร็จ',
+                    text: `ยินดีต้อนรับคุณ ${currentUser.name}`,
+                    timer: 1500,
+                    showConfirmButton: false
+                }).then(() => {
+                    enterApp();
+                });
+            } else {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'เข้าสู่ระบบไม่สำเร็จ',
+                    text: 'ชื่อผู้ใช้งานหรือรหัสผ่านไม่ถูกต้อง โปรดลองอีกครั้ง',
+                    confirmButtonColor: '#3085d6'
+                });
+            }
+        }
+
+        // Enter application once authenticated
+        function enterApp() {
+            document.getElementById('loginView').style.display = 'none';
+            document.getElementById('appView').style.display = 'block';
+            
+            // Clear inputs
+            document.getElementById('loginUsername').value = '';
+            document.getElementById('loginPassword').value = '';
+
+            initApplication();
+        }
+
+        // Initialize App & UI
+        function initApplication() {
+            updateSystemBranding();
+            updateCurrentUserUI();
+            resetFilters();
+            renderHomeEquipments();
+            populateFilterOptions();
+            
+            // Tab setups
+            updateCatDropdownForEqForm();
+            renderAdminTabsData();
+        }
+
+        // Apply customization of Logo and System Name dynamically based on Department context
+        function updateSystemBranding() {
+            let activeName = "";
+            let activeLogo = "";
+
+            if (currentUser.role === 'SuperAdmin') {
+                // If SuperAdmin is currently filtering by a specific department on the homepage, show that department's branding!
+                const deptFilter = document.getElementById('filterDepartment') ? document.getElementById('filterDepartment').value : '';
+                if (deptFilter) {
+                    const dept = departments.find(d => d.id === deptFilter);
+                    activeName = dept ? (dept.systemName || `ระบบยืม-คืน-เบิก ${dept.name}`) : centralSystemName;
+                    activeLogo = dept ? (dept.logo || centralSystemLogo) : centralSystemLogo;
+                } else {
+                    activeName = centralSystemName;
+                    activeLogo = centralSystemLogo;
+                }
+            } else {
+                // Regular Admin and User see their respective department branding
+                const dept = departments.find(d => d.id === currentUser.deptId);
+                activeName = dept ? (dept.systemName || `ระบบยืม-คืน-เบิก ${dept.name}`) : centralSystemName;
+                activeLogo = dept ? (dept.logo || centralSystemLogo) : centralSystemLogo;
+            }
+
+            document.getElementById('systemNameText').innerText = activeName;
+            document.getElementById('systemLogo').src = activeLogo;
+        }
+
+        // Update Login UI Details
+        function updateCurrentUserUI() {
+            document.getElementById('currentUserName').innerText = currentUser.name;
+            document.getElementById('currentUserBadge').innerText = currentUser.role;
+            
+            // Navbar Dropdown specific profiles
+            document.getElementById('dropdownUserRole').innerText = `บทบาท: ${currentUser.role}`;
+            const userDeptText = currentUser.deptId === 'all' ? 'ส่วนกลาง' : getDepartmentName(currentUser.deptId);
+            document.getElementById('dropdownUserDept').innerText = `สังกัด: ${userDeptText}`;
+
+            // Change badge class color depending on Role
+            const badge = document.getElementById('currentUserBadge');
+            badge.className = "badge text-wrap fs-6";
+            if (currentUser.role === 'SuperAdmin') {
+                badge.classList.add('bg-danger');
+            } else if (currentUser.role === 'Admin') {
+                badge.classList.add('bg-primary');
+            } else {
+                badge.classList.add('bg-secondary');
+            }
+
+            // Department Scope Text
+            const deptText = document.getElementById('userDeptScopeText');
+            if (currentUser.role === 'SuperAdmin') {
+                deptText.innerHTML = `ขอบเขตสิทธิ์: <strong class="text-danger">ทุกภาควิชา (SuperAdmin)</strong>`;
+                document.getElementById('navAdminWrapper').style.display = 'block';
+                document.getElementById('superadminDeptFilterWrapper').style.display = 'block';
+            } else if (currentUser.role === 'Admin') {
+                const dName = getDepartmentName(currentUser.deptId);
+                deptText.innerHTML = `ขอบเขตสิทธิ์: <strong class="text-primary">${dName}</strong>`;
+                document.getElementById('navAdminWrapper').style.display = 'block';
+                document.getElementById('superadminDeptFilterWrapper').style.display = 'none';
+            } else {
+                const dName = getDepartmentName(currentUser.deptId);
+                deptText.innerHTML = `ขอบเขตสิทธิ์: <strong class="text-secondary">${dName} (ดูเท่านั้น)</strong>`;
+                document.getElementById('navAdminWrapper').style.display = 'none'; // Users can't see administration tab
+                document.getElementById('superadminDeptFilterWrapper').style.display = 'none';
+                
+                // If on Admin view, force return to Home
+                showSection('home');
+            }
+        }
+
+        // Standard Session Logout Function
+        function logout() {
+            sessionStorage.removeItem('logged_in_user_session');
+            currentUser = null;
+            
+            Swal.fire({
+                icon: 'info',
+                title: 'ออกจากระบบสำเร็จ',
+                text: 'กลับสู่หน้าเข้าสู่ระบบ',
+                timer: 1500,
+                showConfirmButton: false
+            }).then(() => {
+                showLoginView();
+            });
+        }
+
+        // Section Routing
+        function showSection(sectionId) {
+            document.getElementById('navHome').classList.remove('active');
+            document.getElementById('navAdmin').classList.remove('active');
+
+            if (sectionId === 'home') {
+                document.getElementById('sectionHome').style.display = 'block';
+                document.getElementById('sectionAdmin').style.display = 'none';
+                document.getElementById('navHome').classList.add('active');
+                renderHomeEquipments();
+            } else if (sectionId === 'admin') {
+                if (currentUser.role === 'User') {
+                    Swal.fire('ปฏิเสธการเข้าถึง', 'สิทธิ์ระดับ User ไม่สามารถเข้าถึงหน้าตั้งค่าระบบได้', 'error');
+                    return;
+                }
+                document.getElementById('sectionHome').style.display = 'none';
+                document.getElementById('sectionAdmin').style.display = 'block';
+                document.getElementById('navAdmin').classList.add('active');
+                renderAdminTabsData();
+            }
+        }
+
+        // Helper functions
+        function getDepartmentName(deptId) {
+            const d = departments.find(x => x.id === deptId);
+            return d ? d.name : "ไม่ระบุภาควิชา";
+        }
+
+        function getCategoryName(catId) {
+            const c = categories.find(x => x.id === catId);
+            return c ? c.name : "ไม่ระบุหมวดหมู่";
+        }
+
+        // Calculate and Render Dashboard Stats
+        function updateDashboardStats(filteredItems) {
+            // Define global date today (2026-05-24)
+            const todayStr = "2026-05-24";
+            const today = new Date(todayStr);
+
+            let total = 0;
+            let available = 0;
+            let borrowed = 0;
+            let overdueCount = 0;
+
+            // Stats represent items within user department scope (SuperAdmin sees all)
+            const allowedItems = equipments.filter(eq => {
+                if (currentUser.role !== 'SuperAdmin' && eq.deptId !== currentUser.deptId) return false;
+                return true;
+            });
+
+            allowedItems.forEach(eq => {
+                total += parseInt(eq.stockTotal || 0);
+                available += parseInt(eq.stockAvailable || 0);
+            });
+
+            // Filtered Active Logs to count Borrowed/Overdue
+            logs.forEach(log => {
+                const eq = equipments.find(e => e.id === log.eqId);
+                if (!eq) return;
+                
+                // Scope filtration
+                if (currentUser.role !== 'SuperAdmin' && eq.deptId !== currentUser.deptId) return;
+
+                if (log.type === 'borrow' && !log.returned) {
+                    borrowed += parseInt(log.qty);
+
+                    // Overdue check
+                    if (log.dueDate) {
+                        const dueDateObj = new Date(log.dueDate);
+                        if (dueDateObj < today) {
+                            overdueCount += parseInt(log.qty);
+                        }
+                    }
+                }
+            });
+
+            document.getElementById('statTotal').innerText = total;
+            document.getElementById('statAvailable').innerText = available;
+            document.getElementById('statBorrowed').innerText = borrowed;
+            document.getElementById('statOverdue').innerText = overdueCount;
+
+            // Update blink badge and Overdue alert card
+            const blinker = document.getElementById('overdueBlinker');
+            const alertBanner = document.getElementById('overdueAlertBanner');
+            if (overdueCount > 0) {
+                blinker.style.display = 'inline-block';
+                alertBanner.classList.remove('d-none');
+            } else {
+                blinker.style.display = 'none';
+                alertBanner.classList.add('d-none');
+            }
+        }
+
+        // Dropdown populating for filters
+        function populateFilterOptions() {
+            // Category Select Filter in homepage
+            const filterCat = document.getElementById('filterCategory');
+            filterCat.innerHTML = '<option value="">-- ทุกหมวดหมู่ --</option>';
+            categories.forEach(c => {
+                const dName = currentUser.role === 'SuperAdmin' ? ` (${getDepartmentName(c.deptId)})` : '';
+                // Limit to department scope if regular Admin/User
+                if (currentUser.role !== 'SuperAdmin' && c.deptId !== currentUser.deptId) return;
+                filterCat.innerHTML += `<option value="${c.id}">${c.name}${dName}</option>`;
+            });
+
+            // Department Select Filter in homepage
+            const filterDept = document.getElementById('filterDepartment');
+            filterDept.innerHTML = '<option value="">-- ทุกภาควิชา --</option>';
+            departments.forEach(d => {
+                filterDept.innerHTML += `<option value="${d.id}">${d.name}</option>`;
+            });
+        }
+
+        function resetFilters() {
+            document.getElementById('searchKeyword').value = '';
+            document.getElementById('filterCategory').value = '';
+            if (document.getElementById('filterDepartment')) {
+                document.getElementById('filterDepartment').value = '';
+            }
+            renderHomeEquipments();
+        }
+
+        // RENDER EQUIPMENT CARDS ON THE HOME SECTION
+        function renderHomeEquipments() {
+            const container = document.getElementById('equipmentContainer');
+            container.innerHTML = '';
+
+            const keyword = document.getElementById('searchKeyword').value.toLowerCase();
+            const catFilter = document.getElementById('filterCategory').value;
+            const deptFilter = currentUser.role === 'SuperAdmin' ? document.getElementById('filterDepartment').value : currentUser.deptId;
+
+            // Update Header Branding logo & name relative to the Active Filter
+            updateSystemBranding();
+
+            // Scope filter and search
+            let filtered = equipments.filter(eq => {
+                // Department security scope check
+                if (currentUser.role !== 'SuperAdmin' && eq.deptId !== currentUser.deptId) return false;
+                
+                // Department filter (SuperAdmin only)
+                if (currentUser.role === 'SuperAdmin' && deptFilter && eq.deptId !== deptFilter) return false;
+
+                // Category filter
+                if (catFilter && eq.catId !== catFilter) return false;
+
+                // Keyword search
+                if (keyword) {
+                    const nameMatch = eq.name.toLowerCase().includes(keyword);
+                    const codeMatch = (eq.code || '').toLowerCase().includes(keyword);
+                    const catNameMatch = getCategoryName(eq.catId).toLowerCase().includes(keyword);
+                    return nameMatch || codeMatch || catNameMatch;
+                }
+
+                return true;
+            });
+
+            // Set counter badge
+            document.getElementById('itemsCountText').innerText = `พบ ${filtered.length} รายการ`;
+
+            // Calculate state stats first
+            updateDashboardStats(filtered);
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="col-12 text-center my-5 text-muted">
+                        <i class="fa-solid fa-folder-open fa-3x mb-3"></i>
+                        <h5>ไม่พบข้อมูลอุปกรณ์ตามเงื่อนไขค้นหา</h5>
+                    </div>
+                `;
+                return;
+            }
+
+            // Render cards
+            filtered.forEach(eq => {
+                const dName = getDepartmentName(eq.deptId);
+                const cName = getCategoryName(eq.catId);
+                const isOutOfStock = eq.stockAvailable <= 0;
+                
+                // Image fallback
+                const imageSrc = eq.image || `https://placehold.co/400x300/e9ecef/495057?text=${encodeURIComponent(eq.name)}`;
+
+                // Generate Card
+                const cardCol = document.createElement('div');
+                cardCol.className = 'col-md-4';
+                cardCol.innerHTML = `
+                    <div class="card card-hover h-100 overflow-hidden d-flex flex-column">
+                        <div class="thumbnail-container position-relative" style="cursor: pointer;" onclick="openEquipmentDetailModal('${eq.id}')">
+                            <img src="${imageSrc}" alt="${eq.name}" onerror="this.onerror=null; this.src='https://placehold.co/400x300/e9ecef/495057?text=No+Image';">
+                            <span class="position-absolute top-0 end-0 m-2 badge bg-dark text-white bg-opacity-75">${dName}</span>
+                            <div class="position-absolute bottom-0 start-0 w-100 bg-dark bg-opacity-75 text-white text-center py-1 small" style="font-size: 0.75rem;">
+                                <i class="fa-solid fa-eye me-1"></i> คลิกดูรายละเอียด & รายชื่อผู้ยืม
+                            </div>
+                        </div>
+                        <div class="card-body d-flex flex-column flex-grow-1 p-3">
+                            <div class="mb-1 text-muted small"><i class="fa-solid fa-tag me-1"></i>${cName}</div>
+                            <h5 class="card-title fw-bold text-dark mb-1" style="cursor: pointer;" onclick="openEquipmentDetailModal('${eq.id}')">${eq.name}</h5>
+                            <p class="text-muted small mb-3">รหัสครุภัณฑ์: ${eq.code || 'ไม่มีรหัสครุภัณฑ์'}</p>
+                            
+                            <div class="mt-auto border-top pt-2">
+                                <div class="d-flex justify-content-between mb-2">
+                                    <span class="text-muted small">คงเหลือพร้อมใช้:</span>
+                                    <span class="fw-bold fs-5 ${isOutOfStock ? 'text-danger' : 'text-success'}">
+                                        ${eq.stockAvailable} <small class="text-muted">/ ${eq.stockTotal}</small>
+                                    </span>
+                                </div>
+                                <div class="d-flex justify-content-between mb-3">
+                                    <span class="text-muted small">ถูกยืมขณะนี้:</span>
+                                    <span class="fw-bold text-warning">${eq.stockTotal - eq.stockAvailable} ชิ้น</span>
+                                </div>
+
+                                <div class="row g-1">
+                                    <div class="col-6">
+                                        <button class="btn btn-outline-primary btn-sm w-100 py-2 fw-semibold" 
+                                                onclick="openTransactionModal('${eq.id}', 'borrow')"
+                                                ${isOutOfStock ? 'disabled' : ''}>
+                                            <i class="fa-solid fa-handshake me-1"></i> ยืมอุปกรณ์
+                                        </button>
+                                    </div>
+                                    <div class="col-6">
+                                        <button class="btn btn-outline-success btn-sm w-100 py-2 fw-semibold" 
+                                                onclick="openTransactionModal('${eq.id}', 'withdraw')"
+                                                ${isOutOfStock ? 'disabled' : ''}>
+                                            <i class="fa-solid fa-share me-1"></i> เบิกอุปกรณ์
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(cardCol);
+            });
+        }
+
+        // --- EQUIPMENT DETAILED VIEW ENGINE (CLICK ACTION) ---
+        function openEquipmentDetailModal(eqId) {
+            activeDetailEqId = eqId;
+            const eq = equipments.find(e => e.id === eqId);
+            if (!eq) return;
+
+            // Bind general texts
+            document.getElementById('detailEqName').innerText = eq.name;
+            document.getElementById('detailEqImage').src = eq.image || `https://placehold.co/400x300/e9ecef/495057?text=${encodeURIComponent(eq.name)}`;
+            document.getElementById('detailEqCode').innerText = eq.code || 'ไม่มีรหัสครุภัณฑ์';
+            document.getElementById('detailEqCat').innerText = getCategoryName(eq.catId);
+            document.getElementById('detailEqDept').innerText = getDepartmentName(eq.deptId);
+
+            const borrowed = eq.stockTotal - eq.stockAvailable;
+            document.getElementById('detailStatTotal').innerText = eq.stockTotal;
+            document.getElementById('detailStatAvailable').innerText = eq.stockAvailable;
+            document.getElementById('detailStatBorrowed').innerText = borrowed;
+
+            // Configure actions according to stock status
+            const btnBorrow = document.getElementById('detailBtnBorrow');
+            const btnWithdraw = document.getElementById('detailBtnWithdraw');
+            
+            if (eq.stockAvailable <= 0) {
+                btnBorrow.disabled = true;
+                btnWithdraw.disabled = true;
+                btnBorrow.innerHTML = `<i class="fa-solid fa-ban me-1"></i> ของหมดชั่วคราว`;
+                btnWithdraw.innerHTML = `<i class="fa-solid fa-ban me-1"></i> ของหมดชั่วคราว`;
+            } else {
+                btnBorrow.disabled = false;
+                btnWithdraw.disabled = false;
+                btnBorrow.innerHTML = `<i class="fa-solid fa-handshake me-1"></i> ยืมอุปกรณ์`;
+                btnWithdraw.innerHTML = `<i class="fa-solid fa-share me-1"></i> เบิกอุปกรณ์`;
+            }
+
+            // Load and query active borrows for this equipment
+            const tbody = document.getElementById('detailActiveBorrowsBody');
+            tbody.innerHTML = '';
+
+            const todayStr = "2026-05-24";
+            const today = new Date(todayStr);
+
+            const activeBorrows = logs.filter(log => log.eqId === eqId && log.type === 'borrow' && !log.returned);
+
+            if (activeBorrows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-3">ไม่มีข้อมูลการค้างส่งยืมในขณะนี้</td></tr>`;
+            } else {
+                activeBorrows.forEach(log => {
+                    const isOverdue = log.dueDate && new Date(log.dueDate) < today;
+                    const overdueBadge = isOverdue 
+                        ? `<span class="badge blink-danger" style="background-color: #dc3545;">เกินกำหนดส่ง! (${log.dueDate})</span>` 
+                        : `<span class="badge bg-warning text-dark">${log.dueDate}</span>`;
+                    
+                    // Manage access rights for returning equipment inside details
+                    let actionHtml = '';
+                    if (currentUser.role === 'User') {
+                        actionHtml = `<span class="text-muted small"><i class="fa-solid fa-lock me-1"></i>เจ้าหน้าที่เท่านั้น</span>`;
+                    } else {
+                        actionHtml = `
+                            <button class="btn btn-success btn-xs py-1 px-2 fw-semibold shadow-sm text-white" onclick="returnEquipmentFromDetail('${log.id}', '${eqId}')">
+                                <i class="fa-solid fa-rotate-left me-1"></i>คืนคลัง
+                            </button>
+                        `;
+                    }
+
+                    const tr = document.createElement('tr');
+                    if (isOverdue) tr.style.backgroundColor = '#fff5f5';
+
+                    tr.innerHTML = `
+                        <td>
+                            <div class="fw-bold">${log.borrowerName}</div>
+                            <div class="text-muted small"><i class="fa-solid fa-phone me-1"></i>${log.borrowerPhone}</div>
+                        </td>
+                        <td class="text-center fw-bold text-dark">${log.qty} ชิ้น</td>
+                        <td class="text-center text-muted">${log.dateAdded}</td>
+                        <td class="text-center">${overdueBadge}</td>
+                        <td class="text-center">${actionHtml}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+
+            // Toggle show Modal
+            const detailModalEl = document.getElementById('detailModal');
+            const instance = bootstrap.Modal.getOrCreateInstance(detailModalEl);
+            instance.show();
+        }
+
+        function triggerBorrowFromDetail() {
+            if (currentUser.role === 'User') {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'ไม่มีสิทธิ์ดำเนินการ',
+                    text: 'สิทธิ์บัญชีระดับ User ไม่สามารถยืมอุปกรณ์ได้',
+                    confirmButtonColor: '#0d6efd'
+                });
+                return;
+            }
+            // Close detail modal
+            bootstrap.Modal.getInstance(document.getElementById('detailModal')).hide();
+            
+            // Wait slightly for smoother transition, then trigger action
+            setTimeout(() => {
+                openTransactionModal(activeDetailEqId, 'borrow');
+            }, 350);
+        }
+
+        function triggerWithdrawFromDetail() {
+            if (currentUser.role === 'User') {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'ไม่มีสิทธิ์ดำเนินการ',
+                    text: 'สิทธิ์บัญชีระดับ User ไม่สามารถเบิกอุปกรณ์ได้',
+                    confirmButtonColor: '#0d6efd'
+                });
+                return;
+            }
+            bootstrap.Modal.getInstance(document.getElementById('detailModal')).hide();
+            
+            setTimeout(() => {
+                openTransactionModal(activeDetailEqId, 'withdraw');
+            }, 350);
+        }
+
+        function returnEquipmentFromDetail(logId, eqId) {
+            const log = logs.find(x => x.id === logId);
+            if (!log) return;
+
+            const eq = equipments.find(e => e.id === log.eqId);
+            if (!eq) {
+                Swal.fire('ไม่พบอุปกรณ์', 'ข้อมูลอุปกรณ์ตั้งต้นถูกลบไปแล้ว', 'error');
+                return;
+            }
+
+            Swal.fire({
+                title: 'ยืนยันการคืนอุปกรณ์คลัง?',
+                text: `รับอุปกรณ์คืน ${log.qty} ชิ้น กลับเข้าระบบคลังภาควิชา`,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#198754',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'คืนเข้าคลัง',
+                cancelButtonText: 'ยกเลิก'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    eq.stockAvailable = Math.min(eq.stockTotal, eq.stockAvailable + log.qty);
+                    
+                    log.returned = true;
+                    log.returnDate = new Date().toISOString().split('T')[0];
+
+                    saveToStorage();
+                    renderHomeEquipments();
+                    
+                    // Live Refresh the active table contents inside the modal
+                    openEquipmentDetailModal(eqId);
+
+                    Swal.fire('คืนคลังสำเร็จ!', 'รับอุปกรณ์กลับสู่สต็อกเรียบร้อย', 'success');
+                }
+            });
+        }
+
+        // ACTION MODAL WORK
+        function openTransactionModal(eqId, actionType) {
+            // Check Privilege FIRST! User can see but cannot perform Borrow/Withdraw
+            if (currentUser.role === 'User') {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'ไม่มีสิทธิ์ดำเนินการ',
+                    text: 'สิทธิ์ของคุณคือ "User" (สำหรับดูรายการเท่านั้น) ไม่สามารถขอยืมหรือเบิกได้ด้วยตนเอง โปรดติดต่อเจ้าหน้าที่ภาควิชาเพื่อทำรายการแทน',
+                    confirmButtonColor: '#0d6efd'
+                });
+                return;
+            }
+
+            const eq = equipments.find(e => e.id === eqId);
+            if (!eq) return;
+
+            document.getElementById('modalEqId').value = eq.id;
+            document.getElementById('modalActionType').value = actionType;
+            document.getElementById('modalEqImage').src = eq.image || 'https://placehold.co/100x100/e9ecef/495057?text=No+Image';
+            document.getElementById('modalEqName').innerText = eq.name;
+            document.getElementById('modalEqMeta').innerText = `หมวดหมู่: ${getCategoryName(eq.catId)} | คลังคงเหลือ: ${eq.stockAvailable} ชิ้น`;
+            
+            // Set max attributes for quantity
+            const qtyInput = document.getElementById('modalInputQty');
+            qtyInput.max = eq.stockAvailable;
+            qtyInput.value = 1;
+            document.getElementById('modalMaxQtyText').innerText = `ทำรายการได้สูงสุด: ${eq.stockAvailable} ชิ้น`;
+
+            // Reset forms
+            document.getElementById('modalInputName').value = '';
+            document.getElementById('modalInputPhone').value = '';
+
+            // Layout based on action type
+            const title = document.getElementById('transactionModalLabel');
+            const btn = document.getElementById('modalBtnSubmit');
+            const header = document.getElementById('modalHeaderColor');
+            const dueDateGrp = document.getElementById('dueDateGroup');
+            const dueDateInput = document.getElementById('modalInputDueDate');
+
+            if (actionType === 'borrow') {
+                title.innerText = "แบบฟอร์มการยืมอุปกรณ์";
+                btn.innerText = "ยืนยันการยืมอุปกรณ์";
+                btn.className = "btn btn-primary px-4 fw-bold";
+                header.className = "modal-header bg-primary text-white";
+                dueDateGrp.style.display = "block";
+                
+                // Set default due date to 7 days from now
+                const d = new Date();
+                d.setDate(d.getDate() + 7);
+                dueDateInput.value = d.toISOString().split('T')[0];
+                dueDateInput.required = true;
+            } else {
+                title.innerText = "แบบฟอร์มการเบิกอุปกรณ์ (ยอดตัดออกจากคลังถาวร)";
+                btn.innerText = "ยืนยันการเบิกจ่าย";
+                btn.className = "btn btn-success px-4 fw-bold";
+                header.className = "modal-header bg-success text-white";
+                dueDateGrp.style.display = "none";
+                dueDateInput.required = false;
+                dueDateInput.value = '';
+            }
+
+            const transModal = new bootstrap.Modal(document.getElementById('transactionModal'));
+            transModal.show();
+        }
+
+        // SUBMIT THE FORM TRANSACTION
+        function submitTransaction() {
+            const eqId = document.getElementById('modalEqId').value;
+            const actionType = document.getElementById('modalActionType').value;
+            const borrowerName = document.getElementById('modalInputName').value.trim();
+            const borrowerPhone = document.getElementById('modalInputPhone').value.trim();
+            const qty = parseInt(document.getElementById('modalInputQty').value);
+            const dueDate = document.getElementById('modalInputDueDate').value;
+
+            const eq = equipments.find(e => e.id === eqId);
+            if (!eq) return;
+
+            // Validate Stock
+            if (qty > eq.stockAvailable) {
+                Swal.fire('ข้อผิดพลาด', `จำนวนคงเหลือไม่พอสำหรับการทำรายการ (มีพร้อมใช้ ${eq.stockAvailable} ชิ้น)`, 'error');
+                return;
+            }
+
+            // Perform Deductions
+            if (actionType === 'borrow') {
+                eq.stockAvailable -= qty; // Temporary deduction
+
+                // Register borrow transaction log
+                const newLog = {
+                    id: "log_" + Date.now(),
+                    eqId: eqId,
+                    type: "borrow",
+                    borrowerName: borrowerName,
+                    borrowerPhone: borrowerPhone,
+                    qty: qty,
+                    dateAdded: new Date().toISOString().split('T')[0],
+                    dueDate: dueDate,
+                    returned: false,
+                    returnDate: null,
+                    recordedBy: currentUser.name,
+                    deptId: eq.deptId
+                };
+                logs.unshift(newLog);
+
+                Swal.fire({
+                    icon: 'success',
+                    title: 'บันทึกการยืมสำเร็จ',
+                    text: `ดำเนินการยืม ${eq.name} จำนวน ${qty} ชิ้น เรียบร้อยแล้ว`,
+                    confirmButtonColor: '#0d6efd'
+                });
+
+            } else {
+                // Withdraw Cuts stock permanently!
+                eq.stockTotal -= qty;
+                eq.stockAvailable -= qty;
+
+                const newLog = {
+                    id: "log_" + Date.now(),
+                    eqId: eqId,
+                    type: "withdraw",
+                    borrowerName: borrowerName,
+                    borrowerPhone: borrowerPhone,
+                    qty: qty,
+                    dateAdded: new Date().toISOString().split('T')[0],
+                    dueDate: null,
+                    returned: false,
+                    returnDate: null,
+                    recordedBy: currentUser.name,
+                    deptId: eq.deptId
+                };
+                logs.unshift(newLog);
+
+                Swal.fire({
+                    icon: 'success',
+                    title: 'ตัดยอดเบิกจ่ายสำเร็จ',
+                    text: `ดำเนินการเบิกจ่ายตัดคลังถาวรสำเร็จ จำนวน ${qty} ชิ้น`,
+                    confirmButtonColor: '#198754'
+                });
+            }
+
+            // Save and Close
+            saveToStorage();
+            bootstrap.Modal.getInstance(document.getElementById('transactionModal')).hide();
+            renderHomeEquipments();
+        }
+
+        // RENDER ADMIN ALL DATA
+        function renderAdminTabsData() {
+            if (currentUser.role === 'User') return;
+
+            // Setup system brand selections in tab 1 & 2
+            const isSuper = currentUser.role === 'SuperAdmin';
+            const sysTargetGroup = document.getElementById('sysnameTargetSelectGroup');
+            const logoTargetGroup = document.getElementById('logoTargetSelectGroup');
+
+            if (isSuper) {
+                sysTargetGroup.style.display = 'block';
+                logoTargetGroup.style.display = 'block';
+
+                const sysSelect = document.getElementById('selectSysnameTarget');
+                const logoSelect = document.getElementById('selectLogoTarget');
+
+                // Retain selected values to avoid layout reset when rendered
+                const activeVal = sysSelect.value || "central";
+
+                let optHtml = '<option value="central">ส่วนกลาง (SuperAdmin View)</option>';
+                departments.forEach(d => {
+                    optHtml += `<option value="${d.id}">${d.name}</option>`;
+                });
+
+                sysSelect.innerHTML = optHtml;
+                logoSelect.innerHTML = optHtml;
+
+                sysSelect.value = activeVal;
+                logoSelect.value = activeVal;
+            } else {
+                sysTargetGroup.style.display = 'none';
+                logoTargetGroup.style.display = 'none';
+            }
+
+            loadBrandingToForms();
+
+            // Role visibility constraints in admin UI
+            // Tab 3 Visibility (SuperAdmin Only)
+            const tabDeptBtn = document.getElementById('tab-dept-btn');
+            if (isSuper) {
+                tabDeptBtn.style.display = 'block';
+                document.getElementById('superAdminDeptNotice').classList.add('d-none');
+            } else {
+                tabDeptBtn.style.display = 'none';
+                document.getElementById('superAdminDeptNotice').classList.remove('d-none');
+            }
+
+            // Tab 6 Visibility (SuperAdmin User Add)
+            const tabUserSuperBtn = document.getElementById('tab-usersuper-btn');
+            if (isSuper) {
+                tabUserSuperBtn.style.display = 'block';
+                document.getElementById('superAdminUserNotice').classList.add('d-none');
+            } else {
+                tabUserSuperBtn.style.display = 'none';
+                document.getElementById('superAdminUserNotice').classList.remove('d-none');
+            }
+
+            // Tab 7 Visibility (Admin User Add)
+            const tabUserAdminBtn = document.getElementById('tab-useradmin-btn');
+            if (!isSuper) {
+                tabUserAdminBtn.style.display = 'block';
+            } else {
+                tabUserAdminBtn.style.display = 'none'; // Superadmins should use the Tab 6 Master management instead
+            }
+
+            // Render tables
+            renderDepartmentsTable();
+            renderCategoriesTable();
+            updateCatDropdownForEqForm();
+            renderEquipmentsTable();
+            renderUserSuperTable();
+            renderUserAdminTable();
+            renderLogs();
+        }
+
+        // --- MULTI-DEPARTMENT BRANDING ENGINE (TAB 1 & 2) ---
+        function loadBrandingToForms() {
+            const isSuper = currentUser.role === 'SuperAdmin';
+            let targetId = "central";
+
+            if (isSuper) {
+                targetId = document.getElementById('selectSysnameTarget').value || "central";
+            } else {
+                targetId = currentUser.deptId;
+            }
+
+            // Load branding names
+            if (targetId === "central") {
+                document.getElementById('inputSystemName').value = centralSystemName;
+                document.getElementById('logoPreview').src = centralSystemLogo;
+            } else {
+                const dept = departments.find(d => d.id === targetId);
+                if (dept) {
+                    document.getElementById('inputSystemName').value = dept.systemName || "";
+                    document.getElementById('logoPreview').src = dept.logo || "https://placehold.co/150x50/e9ecef/495057?text=No+Logo";
+                }
+            }
+        }
+
+        // Keep dropdown controls in sync in Tab 1 and 2
+        function onSysnameTargetChange() {
+            const targetVal = document.getElementById('selectSysnameTarget').value;
+            document.getElementById('selectLogoTarget').value = targetVal;
+            loadBrandingToForms();
+        }
+
+        function onLogoTargetChange() {
+            const targetVal = document.getElementById('selectLogoTarget').value;
+            document.getElementById('selectSysnameTarget').value = targetVal;
+            loadBrandingToForms();
+        }
+
+        function saveSystemName() {
+            const isSuper = currentUser.role === 'SuperAdmin';
+            const targetId = isSuper ? document.getElementById('selectSysnameTarget').value : currentUser.deptId;
+            const name = document.getElementById('inputSystemName').value.trim();
+
+            if (!name) {
+                Swal.fire('ข้อผิดพลาด', 'กรุณาระบุชื่อระบบ', 'error');
+                return;
+            }
+
+            if (targetId === "central") {
+                centralSystemName = name;
+            } else {
+                const dept = departments.find(d => d.id === targetId);
+                if (dept) {
+                    dept.systemName = name;
+                }
+            }
+
+            saveToStorage();
+            updateSystemBranding();
+            Swal.fire('สำเร็จ', 'บันทึกชื่อระบบเฉพาะภาควิชาเรียบร้อยแล้ว', 'success');
+        }
+
+        function previewUploadedLogo(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                document.getElementById('logoPreview').src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function saveLogo() {
+            const isSuper = currentUser.role === 'SuperAdmin';
+            const targetId = isSuper ? document.getElementById('selectLogoTarget').value : currentUser.deptId;
+            const previewSrc = document.getElementById('logoPreview').src;
+
+            if (targetId === "central") {
+                centralSystemLogo = previewSrc;
+            } else {
+                const dept = departments.find(d => d.id === targetId);
+                if (dept) {
+                    dept.logo = previewSrc;
+                }
+            }
+
+            saveToStorage();
+            updateSystemBranding();
+            Swal.fire('สำเร็จ', 'บันทึกโลโก้เฉพาะภาควิชาเรียบร้อยแล้ว', 'success');
+        }
+
+        // --- TAB 3: DEPARTMENTS (SuperAdmin Only) ---
+        function renderDepartmentsTable() {
+            const tbody = document.getElementById('deptTableBody');
+            tbody.innerHTML = '';
+
+            departments.forEach((dept, index) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="text-center">${index + 1}</td>
+                    <td><strong>${dept.name}</strong></td>
+                    <td class="text-center">
+                        <button class="btn btn-warning btn-sm me-1" onclick="editDept('${dept.id}')">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                        </button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteDept('${dept.id}')">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function saveDepartment() {
+            if (currentUser.role !== 'SuperAdmin') return;
+
+            const deptId = document.getElementById('editDeptId').value;
+            const name = document.getElementById('inputDeptName').value.trim();
+
+            if (deptId) {
+                // Edit
+                const d = departments.find(x => x.id === deptId);
+                if (d) {
+                    d.name = name;
+                    // Also maintain branding properties dynamically
+                    if (!d.systemName) d.systemName = `ระบบยืม-คืน-เบิกอุปกรณ์ ${name}`;
+                }
+                Swal.fire('อัปเดตสำเร็จ', 'แก้ไขชื่อภาควิชาเรียบร้อย', 'success');
+            } else {
+                // New
+                const newDept = {
+                    id: "dept_" + Date.now(),
+                    name: name,
+                    systemName: `ระบบยืม-คืน-เบิกอุปกรณ์ ${name}`,
+                    logo: "https://placehold.co/150x50/475569/ffffff?text=" + encodeURIComponent(name)
+                };
+                departments.push(newDept);
+                Swal.fire('เพิ่มสำเร็จ', 'เพิ่มภาควิชาใหม่พร้อมสร้างแบรนดิ้งเรียบร้อย', 'success');
+            }
+
+            document.getElementById('formDept').reset();
+            document.getElementById('editDeptId').value = '';
+            document.getElementById('btnSaveDept').innerHTML = '<i class="fa-solid fa-plus me-1"></i> เพิ่มภาควิชา';
+            
+            saveToStorage();
+            renderDepartmentsTable();
+            populateFilterOptions();
+            renderAdminTabsData(); // Refresh branding options inside selectors
+        }
+
+        function editDept(id) {
+            const d = departments.find(x => x.id === id);
+            if (d) {
+                document.getElementById('editDeptId').value = d.id;
+                document.getElementById('inputDeptName').value = d.name;
+                document.getElementById('btnSaveDept').innerHTML = '<i class="fa-solid fa-floppy-disk me-1"></i> บันทึกแก้ไข';
+                window.scrollTo({ top: 300, behavior: 'smooth' });
+            }
+        }
+
+        function deleteDept(id) {
+            if (currentUser.role !== 'SuperAdmin') return;
+
+            Swal.fire({
+                title: 'ยืนยันการลบ?',
+                text: "หากลบภาควิชานี้ หมวดหมู่ อุปกรณ์ และสิทธิ์ชื่อ-โลโก้ภายใต้สังกัดจะถูกลบอย่างถาวร",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'ใช่, ต้องการลบ!',
+                cancelButtonText: 'ยกเลิก'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    departments = departments.filter(x => x.id !== id);
+                    saveToStorage();
+                    renderDepartmentsTable();
+                    populateFilterOptions();
+                    renderAdminTabsData();
+                    Swal.fire('ลบแล้ว!', 'ลบภาควิชาเรียบร้อยแล้ว', 'success');
+                }
+            });
+        }
+
+        // --- TAB 4: CATEGORIES ---
+        function renderCategoriesTable() {
+            const tbody = document.getElementById('catTableBody');
+            tbody.innerHTML = '';
+
+            const isSuper = currentUser.role === 'SuperAdmin';
+            
+            // Adjust Category Form Scope
+            const selectGroup = document.getElementById('catDeptSelectGroup');
+            const scopeText = document.getElementById('catScopeText');
+            const selectDropdown = document.getElementById('inputCatDept');
+
+            if (isSuper) {
+                selectGroup.style.display = 'block';
+                scopeText.innerText = "ทุกภาควิชา (SuperAdmin)";
+                
+                // Populate dropdown
+                selectDropdown.innerHTML = '';
+                departments.forEach(d => {
+                    selectDropdown.innerHTML += `<option value="${d.id}">${d.name}</option>`;
+                });
+            } else {
+                selectGroup.style.display = 'none';
+                scopeText.innerText = getDepartmentName(currentUser.deptId);
+            }
+
+            // Filter shown categories
+            const allowedCats = categories.filter(c => {
+                if (!isSuper && c.deptId !== currentUser.deptId) return false;
+                return true;
+            });
+
+            allowedCats.forEach((cat, index) => {
+                const deptName = getDepartmentName(cat.deptId);
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="text-center">${index + 1}</td>
+                    <td><span class="badge bg-secondary">${deptName}</span></td>
+                    <td><strong>${cat.name}</strong></td>
+                    <td class="text-center">
+                        <button class="btn btn-warning btn-sm me-1" onclick="editCat('${cat.id}')">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                        </button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteCat('${cat.id}')">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function saveCategory() {
+            const catId = document.getElementById('editCatId').value;
+            const name = document.getElementById('inputCatName').value.trim();
+            const deptId = currentUser.role === 'SuperAdmin' ? document.getElementById('inputCatDept').value : currentUser.deptId;
+
+            if (catId) {
+                const c = categories.find(x => x.id === catId);
+                if (c) {
+                    c.name = name;
+                    c.deptId = deptId;
+                }
+                Swal.fire('สำเร็จ', 'แก้ไขหมวดหมู่เรียบร้อย', 'success');
+            } else {
+                const newCat = {
+                    id: "cat_" + Date.now(),
+                    deptId: deptId,
+                    name: name
+                };
+                categories.push(newCat);
+                Swal.fire('สำเร็จ', 'เพิ่มหมวดหมู่ใหม่เรียบร้อย', 'success');
+            }
+
+            document.getElementById('formCategory').reset();
+            document.getElementById('editCatId').value = '';
+            document.getElementById('btnSaveCat').innerHTML = '<i class="fa-solid fa-plus me-1"></i> เพิ่มหมวดหมู่';
+
+            saveToStorage();
+            renderCategoriesTable();
+            populateFilterOptions();
+        }
+
+        function editCat(id) {
+            const c = categories.find(x => x.id === id);
+            if (c) {
+                document.getElementById('editCatId').value = c.id;
+                document.getElementById('inputCatName').value = c.name;
+                if (currentUser.role === 'SuperAdmin') {
+                    document.getElementById('inputCatDept').value = c.deptId;
+                }
+                document.getElementById('btnSaveCat').innerHTML = '<i class="fa-solid fa-floppy-disk me-1"></i> บันทึกแก้ไข';
+                window.scrollTo({ top: 300, behavior: 'smooth' });
+            }
+        }
+
+        function deleteCat(id) {
+            Swal.fire({
+                title: 'ต้องการลบหมวดหมู่หรือไม่?',
+                text: "ข้อมูลอุปกรณ์ที่อยู่ในหมวดหมู่นี้จะได้รับผลกระทบด้วย",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'ลบข้อมูล',
+                cancelButtonText: 'ยกเลิก'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    categories = categories.filter(x => x.id !== id);
+                    saveToStorage();
+                    renderCategoriesTable();
+                    populateFilterOptions();
+                    Swal.fire('เรียบร้อย!', 'ลบหมวดหมู่เรียบร้อยแล้ว', 'success');
+                }
+            });
+        }
+
+        // --- TAB 5: EQUIPMENTS ---
+        function updateCatDropdownForEqForm() {
+            const isSuper = currentUser.role === 'SuperAdmin';
+            const eqDeptDropdown = document.getElementById('inputEqDept');
+            const eqDeptGroup = document.getElementById('eqDeptSelectGroup');
+
+            // 1. Populate Department Dropdown inside Equipment Form
+            if (isSuper) {
+                eqDeptGroup.style.display = 'block';
+                const selectedVal = eqDeptDropdown.value;
+                eqDeptDropdown.innerHTML = '';
+                departments.forEach(d => {
+                    eqDeptDropdown.innerHTML += `<option value="${d.id}">${d.name}</option>`;
+                });
+                if (selectedVal) {
+                    eqDeptDropdown.value = selectedVal;
+                }
+            } else {
+                eqDeptGroup.style.display = 'none';
+            }
+
+            // 2. Select corresponding Categories based on selected/implied department
+            const activeDeptId = isSuper ? eqDeptDropdown.value : currentUser.deptId;
+            const eqCatDropdown = document.getElementById('inputEqCat');
+            eqCatDropdown.innerHTML = '<option value="">-- กรุณาเลือกหมวดหมู่ --</option>';
+
+            categories.filter(c => c.deptId === activeDeptId).forEach(cat => {
+                eqCatDropdown.innerHTML += `<option value="${cat.id}">${cat.name}</option>`;
+            });
+        }
+
+        function renderEquipmentsTable() {
+            const tbody = document.getElementById('eqTableBody');
+            tbody.innerHTML = '';
+
+            const isSuper = currentUser.role === 'SuperAdmin';
+
+            // Filter equipment
+            const allowedEq = equipments.filter(e => {
+                if (!isSuper && e.deptId !== currentUser.deptId) return false;
+                return true;
+            });
+
+            allowedEq.forEach((eq) => {
+                const dName = getDepartmentName(eq.deptId);
+                const cName = getCategoryName(eq.catId);
+                const imageSrc = eq.image || 'https://placehold.co/50x50/e9ecef/495057?text=No';
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="text-center">
+                        <img src="${imageSrc}" alt="" class="rounded border" style="width:50px; height:50px; object-fit:cover;" onerror="this.onerror=null; this.src='https://placehold.co/50x50/e9ecef/495057?text=No';">
+                    </td>
+                    <td><span class="badge bg-secondary">${dName}</span></td>
+                    <td>
+                        <strong class="text-primary">${eq.name}</strong>
+                        <div class="small text-muted">รหัส: ${eq.code || 'ไม่มี'}</div>
+                    </td>
+                    <td>${cName}</td>
+                    <td class="text-center fw-bold text-success">${eq.stockAvailable} / ${eq.stockTotal}</td>
+                    <td class="text-center">
+                        <button class="btn btn-warning btn-sm me-1" onclick="editEq('${eq.id}')">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                        </button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteEq('${eq.id}')">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function saveEquipment() {
+            const eqId = document.getElementById('editEqId').value;
+            const name = document.getElementById('inputEqName').value.trim();
+            const catId = document.getElementById('inputEqCat').value;
+            const code = document.getElementById('inputEqCode').value.trim();
+            const stockTotal = parseInt(document.getElementById('inputEqStock').value);
+            const image = document.getElementById('inputEqImageUrl').value.trim();
+            const deptId = currentUser.role === 'SuperAdmin' ? document.getElementById('inputEqDept').value : currentUser.deptId;
+
+            if (eqId) {
+                // Edit
+                const eq = equipments.find(x => x.id === eqId);
+                if (eq) {
+                    const borrowedDiff = eq.stockTotal - eq.stockAvailable;
+                    eq.name = name;
+                    eq.catId = catId;
+                    eq.code = code;
+                    eq.stockTotal = stockTotal;
+                    eq.stockAvailable = stockTotal - borrowedDiff; // update available relative to borrow diff
+                    eq.image = image;
+                    eq.deptId = deptId;
+                }
+                Swal.fire('สำเร็จ', 'อัปเดตข้อมูลอุปกรณ์เรียบร้อย', 'success');
+            } else {
+                // New
+                const newEq = {
+                    id: "eq_" + Date.now(),
+                    deptId: deptId,
+                    catId: catId,
+                    name: name,
+                    code: code,
+                    stockTotal: stockTotal,
+                    stockAvailable: stockTotal,
+                    image: image
+                };
+                equipments.push(newEq);
+                Swal.fire('สำเร็จ', 'เพิ่มอุปกรณ์เข้าระบบสำเร็จ', 'success');
+            }
+
+            resetEqForm();
+            saveToStorage();
+            renderEquipmentsTable();
+            renderHomeEquipments();
+        }
+
+        function editEq(id) {
+            const eq = equipments.find(x => x.id === id);
+            if (eq) {
+                document.getElementById('editEqId').value = eq.id;
+                document.getElementById('inputEqName').value = eq.name;
+                document.getElementById('inputEqCode').value = eq.code || '';
+                document.getElementById('inputEqStock').value = eq.stockTotal;
+                document.getElementById('inputEqImageUrl').value = eq.image || '';
+                
+                if (currentUser.role === 'SuperAdmin') {
+                    document.getElementById('inputEqDept').value = eq.deptId;
+                }
+
+                // Refresh sub dropdowns
+                updateCatDropdownForEqForm();
+                document.getElementById('inputEqCat').value = eq.catId;
+
+                document.getElementById('btnSaveEq').innerHTML = '<i class="fa-solid fa-floppy-disk me-1"></i> บันทึกการแก้ไข';
+                window.scrollTo({ top: 300, behavior: 'smooth' });
+            }
+        }
+
+        function deleteEq(id) {
+            Swal.fire({
+                title: 'ยืนยันลบอุปกรณ์?',
+                text: "ประวัติหรือยอดการยืมอุปกรณ์ตัวนี้จะค้างอยู่ในระบบประวัติเพื่อใช้อ้างอิง",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'ลบข้อมูลอุปกรณ์',
+                cancelButtonText: 'ยกเลิก'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    equipments = equipments.filter(x => x.id !== id);
+                    saveToStorage();
+                    renderEquipmentsTable();
+                    renderHomeEquipments();
+                    Swal.fire('ลบเสร็จสิ้น!', 'ลบข้อมูลอุปกรณ์ออกแล้ว', 'success');
+                }
+            });
+        }
+
+        function resetEqForm() {
+            document.getElementById('formEquipment').reset();
+            document.getElementById('editEqId').value = '';
+            document.getElementById('btnSaveEq').innerHTML = '<i class="fa-solid fa-floppy-disk me-1"></i> บันทึกอุปกรณ์';
+            updateCatDropdownForEqForm();
+        }
+
+        // --- TAB 6: USERS (SuperAdmin Portal) ---
+        function renderUserSuperTable() {
+            const tbody = document.getElementById('userSuperTableBody');
+            tbody.innerHTML = '';
+
+            // Render select list of departments inside Tab 6 form
+            const deptSelect = document.getElementById('inputUsDept');
+            deptSelect.innerHTML = '<option value="all">ส่วนกลาง (SuperAdmin)</option>';
+            departments.forEach(d => {
+                deptSelect.innerHTML += `<option value="${d.id}">${d.name}</option>`;
+            });
+
+            users.forEach((u) => {
+                const deptName = u.deptId === 'all' ? 'ส่วนกลาง' : getDepartmentName(u.deptId);
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><strong>${u.name}</strong></td>
+                    <td><code>${u.username}</code></td>
+                    <td><span class="badge bg-secondary">${deptName}</span></td>
+                    <td><span class="badge bg-primary">${u.role}</span></td>
+                    <td class="text-center">
+                        <button class="btn btn-warning btn-sm me-1" onclick="editUserSuper('${u.id}')">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                        </button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteUserSuper('${u.id}')">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function saveUserSuper() {
+            if (currentUser.role !== 'SuperAdmin') return;
+
+            const uId = document.getElementById('editUserSuperId').value;
+            const name = document.getElementById('inputUsName').value.trim();
+            const username = document.getElementById('inputUsUsername').value.trim();
+            const deptId = document.getElementById('inputUsDept').value;
+            const password = document.getElementById('inputUsPassword').value;
+            const role = document.getElementById('inputUsRole').value;
+
+            // Username duplicates check
+            const dup = users.find(x => x.username.toLowerCase() === username.toLowerCase() && x.id !== uId);
+            if (dup) {
+                Swal.fire('ข้อผิดพลาด', 'มี Username นี้ในระบบอยู่แล้ว', 'error');
+                return;
+            }
+
+            if (uId) {
+                const u = users.find(x => x.id === uId);
+                if (u) {
+                    u.name = name;
+                    u.username = username;
+                    u.deptId = deptId;
+                    u.password = password;
+                    u.role = role;
+                }
+                Swal.fire('สำเร็จ', 'อัปเดตข้อมูลผู้ใช้เรียบร้อย', 'success');
+            } else {
+                const newUser = {
+                    id: "user_" + Date.now(),
+                    name: name,
+                    username: username,
+                    deptId: deptId,
+                    password: password,
+                    role: role
+                };
+                users.push(newUser);
+                Swal.fire('สำเร็จ', 'เพิ่มผู้ใช้ระบบสำเร็จ', 'success');
+            }
+
+            resetUserSuperForm();
+            saveToStorage();
+            renderUserSuperTable();
+        }
+
+        function editUserSuper(id) {
+            const u = users.find(x => x.id === id);
+            if (u) {
+                document.getElementById('editUserSuperId').value = u.id;
+                document.getElementById('inputUsName').value = u.name;
+                document.getElementById('inputUsUsername').value = u.username;
+                document.getElementById('inputUsDept').value = u.deptId;
+                document.getElementById('inputUsPassword').value = u.password;
+                document.getElementById('inputUsRole').value = u.role;
+
+                document.getElementById('btnSaveUsSuper').innerHTML = '<i class="fa-solid fa-floppy-disk me-1"></i> บันทึกการแก้ไข';
+                window.scrollTo({ top: 300, behavior: 'smooth' });
+            }
+        }
+
+        function deleteUserSuper(id) {
+            if (currentUser.id === id) {
+                Swal.fire('ข้อผิดพลาด', 'คุณไม่สามารถลบบัญชีตัวเองที่ล็อกอินอยู่ได้', 'error');
+                return;
+            }
+
+            Swal.fire({
+                title: 'ยืนยันลบผู้ใช้?',
+                text: "ข้อมูลผู้ใช้จะหายไปจากระบบอย่างถาวร",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'ลบผู้ใช้',
+                cancelButtonText: 'ยกเลิก'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    users = users.filter(x => x.id !== id);
+                    saveToStorage();
+                    renderUserSuperTable();
+                    Swal.fire('ลบแล้ว!', 'ลบผู้ใช้งานสำเร็จ', 'success');
+                }
+            });
+        }
+
+        function resetUserSuperForm() {
+            document.getElementById('formUserSuper').reset();
+            document.getElementById('editUserSuperId').value = '';
+            document.getElementById('btnSaveUsSuper').innerHTML = '<i class="fa-solid fa-user-plus me-1"></i> บันทึกผู้ใช้งาน';
+        }
+
+        // --- TAB 7: USERS (Admin Portal - Filtered for Department) ---
+        function renderUserAdminTable() {
+            const tbody = document.getElementById('userAdminTableBody');
+            tbody.innerHTML = '';
+
+            const deptId = currentUser.deptId;
+
+            // Only show users belonging to the Admin's department
+            const filteredUsers = users.filter(u => u.deptId === deptId);
+
+            filteredUsers.forEach((u) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><strong>${u.name}</strong></td>
+                    <td><code>${u.username}</code></td>
+                    <td><span class="badge bg-info">${u.role}</span></td>
+                    <td class="text-center">
+                        <button class="btn btn-warning btn-sm me-1" onclick="editUserAdmin('${u.id}')">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                        </button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteUserAdmin('${u.id}')">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function saveUserAdmin() {
+            const uId = document.getElementById('editUserAdminId').value;
+            const name = document.getElementById('inputUaName').value.trim();
+            const username = document.getElementById('inputUaUsername').value.trim();
+            const password = document.getElementById('inputUaPassword').value;
+            const role = document.getElementById('inputUaRole').value;
+            const deptId = currentUser.deptId; // Hard locked to Admin's dept
+
+            const dup = users.find(x => x.username.toLowerCase() === username.toLowerCase() && x.id !== uId);
+            if (dup) {
+                Swal.fire('ข้อผิดพลาด', 'มี Username นี้ในระบบอยู่แล้ว', 'error');
+                return;
+            }
+
+            if (uId) {
+                const u = users.find(x => x.id === uId);
+                if (u) {
+                    u.name = name;
+                    u.username = username;
+                    u.password = password;
+                    u.role = role;
+                }
+                Swal.fire('สำเร็จ', 'อัปเดตข้อมูลผู้ใช้งานสำเร็จ', 'success');
+            } else {
+                const newUser = {
+                    id: "user_" + Date.now(),
+                    name: name,
+                    username: username,
+                    deptId: deptId,
+                    password: password,
+                    role: role
+                };
+                users.push(newUser);
+                Swal.fire('สำเร็จ', 'เพิ่มผู้ใช้เข้าภาควิชาสำเร็จ', 'success');
+            }
+
+            resetUserAdminForm();
+            saveToStorage();
+            renderUserAdminTable();
+        }
+
+        function editUserAdmin(id) {
+            const u = users.find(x => x.id === id);
+            if (u) {
+                document.getElementById('editUserAdminId').value = u.id;
+                document.getElementById('inputUaName').value = u.name;
+                document.getElementById('inputUaUsername').value = u.username;
+                document.getElementById('inputUaPassword').value = u.password;
+                document.getElementById('inputUaRole').value = u.role;
+
+                document.getElementById('btnSaveUsAdmin').innerHTML = '<i class="fa-solid fa-floppy-disk me-1"></i> บันทึกการแก้ไข';
+                window.scrollTo({ top: 300, behavior: 'smooth' });
+            }
+        }
+
+        function deleteUserAdmin(id) {
+            if (currentUser.id === id) {
+                Swal.fire('ข้อผิดพลาด', 'คุณไม่สามารถลบสิทธิ์บัญชีตัวเองได้', 'error');
+                return;
+            }
+
+            Swal.fire({
+                title: 'ยืนยันการลบ?',
+                text: "บัญชีนี้จะถูกนำออกจากสังกัดภาควิชา",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'ลบเลย!',
+                cancelButtonText: 'ยกเลิก'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    users = users.filter(x => x.id !== id);
+                    saveToStorage();
+                    renderUserAdminTable();
+                    Swal.fire('ลบแล้ว!', 'ลบบัญชีผู้ใช้เรียบร้อย', 'success');
+                }
+            });
+        }
+
+        function resetUserAdminForm() {
+            document.getElementById('formUserAdmin').reset();
+            document.getElementById('editUserAdminId').value = '';
+            document.getElementById('btnSaveUsAdmin').innerHTML = '<i class="fa-solid fa-floppy-disk me-1"></i> บันทึกผู้ใช้งานเฉพาะภาควิชา';
+        }
+
+        // --- TAB 8: LOGS & TRANSACTIONS HISTORY ---
+        function renderLogs() {
+            const tbody = document.getElementById('logsTableBody');
+            tbody.innerHTML = '';
+
+            const keyword = document.getElementById('searchLogKeyword').value.toLowerCase();
+            const logTypeFilter = document.getElementById('filterLogType').value;
+            const isSuper = currentUser.role === 'SuperAdmin';
+            const todayStr = "2026-05-24";
+            const today = new Date(todayStr);
+
+            // Filter transactions according to security scope
+            let filteredLogs = logs.filter(log => {
+                const eq = equipments.find(e => e.id === log.eqId);
+                if (!eq) return false;
+
+                // Department scope restriction
+                if (!isSuper && eq.deptId !== currentUser.deptId) return false;
+
+                // Action Type Filters
+                if (logTypeFilter === 'borrow' && log.type !== 'borrow') return false;
+                if (logTypeFilter === 'withdraw' && log.type !== 'withdraw') return false;
+                if (logTypeFilter === 'returned' && (!log.returned || log.type !== 'borrow')) return false;
+                
+                if (logTypeFilter === 'overdue') {
+                    if (log.type !== 'borrow' || log.returned) return false;
+                    if (log.dueDate) {
+                        const dueDateObj = new Date(log.dueDate);
+                        if (dueDateObj >= today) return false;
+                    } else {
+                        return false;
+                    }
+                }
+
+                // Keyword Search filters
+                if (keyword) {
+                    const bName = log.borrowerName.toLowerCase().includes(keyword);
+                    const bPhone = (log.borrowerPhone || '').includes(keyword);
+                    const eqName = eq.name.toLowerCase().includes(keyword);
+                    return bName || bPhone || eqName;
+                }
+
+                return true;
+            });
+
+            if (filteredLogs.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="text-center py-4 text-muted">ไม่พบข้อมูลประวัติการทำรายการ</td></tr>`;
+                return;
+            }
+
+            filteredLogs.forEach((log) => {
+                const eq = equipments.find(e => e.id === log.eqId);
+                const eqName = eq ? eq.name : "อุปกรณ์ถูกลบแล้ว";
+                const isOverdue = log.type === 'borrow' && !log.returned && log.dueDate && new Date(log.dueDate) < today;
+
+                let badgeType = "";
+                if (log.type === 'borrow') {
+                    badgeType = `<span class="badge bg-primary">ยืม</span>`;
+                } else if (log.type === 'withdraw') {
+                    badgeType = `<span class="badge bg-success">เบิกจ่าย</span>`;
+                }
+
+                // Determine Status column
+                let statusHtml = "";
+                if (log.type === 'withdraw') {
+                    statusHtml = `<span class="text-muted">- ตัดคลัง -</span>`;
+                } else {
+                    if (log.returned) {
+                        statusHtml = `<span class="badge bg-success">คืนแล้วเมื่อ ${log.returnDate}</span>`;
+                    } else if (isOverdue) {
+                        // Flashing blink alert class for overdue items!
+                        statusHtml = `
+                            <span class="badge blink-danger" style="background-color: #dc3545; color: white;">
+                                เกินกำหนด! (${log.dueDate})
+                            </span>
+                        `;
+                    } else {
+                        statusHtml = `<span class="badge bg-warning text-dark">กำหนดคืน: ${log.dueDate}</span>`;
+                    }
+                }
+
+                // Action buttons based on status
+                let actionBtns = "";
+                if (log.type === 'borrow' && !log.returned) {
+                    actionBtns += `
+                        <button class="btn btn-success btn-xs py-1 px-2 mb-1" onclick="returnEquipment('${log.id}')" title="คืนอุปกรณ์">
+                            <i class="fa-solid fa-rotate-left me-1"></i>คืนคลัง
+                        </button>
+                    `;
+                }
+
+                // Edit/Delete for SuperAdmin (and Admins within department logs)
+                actionBtns += `
+                    <button class="btn btn-danger btn-xs py-1 px-2" onclick="deleteLog('${log.id}')" title="ลบประวัติ">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                `;
+
+                const tr = document.createElement('tr');
+                if (isOverdue) {
+                    tr.style.backgroundColor = '#fff5f5';
+                }
+
+                tr.innerHTML = `
+                    <td class="text-center">${log.dateAdded}</td>
+                    <td class="text-center">${badgeType}</td>
+                    <td><strong>${eqName}</strong></td>
+                    <td>
+                        <div>${log.borrowerName}</div>
+                        <div class="text-muted small"><i class="fa-solid fa-phone me-1"></i>${log.borrowerPhone}</div>
+                    </td>
+                    <td class="text-center fw-bold">${log.qty} ชิ้น</td>
+                    <td class="text-center">${statusHtml}</td>
+                    <td class="text-center text-muted small">${log.recordedBy || 'ระบบ'}</td>
+                    <td class="text-center">${actionBtns}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Action Return Equipment back to stock
+        function returnEquipment(logId) {
+            const log = logs.find(x => x.id === logId);
+            if (!log) return;
+
+            const eq = equipments.find(e => e.id === log.eqId);
+            if (!eq) {
+                Swal.fire('ไม่พบอุปกรณ์', 'ไม่สามารถคืนอุปกรณ์เนื่องจากข้อมูลอุปกรณ์ดั้งเดิมถูกลบไปแล้ว', 'error');
+                return;
+            }
+
+            Swal.fire({
+                title: 'ยืนยันการรับคืนอุปกรณ์?',
+                text: `จำนวน ${log.qty} ชิ้น กลับคืนสู่สต็อกภาควิชา`,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#198754',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'รับคืนเรียบร้อย',
+                cancelButtonText: 'ยกเลิก'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    // Replenish available stock
+                    eq.stockAvailable = Math.min(eq.stockTotal, eq.stockAvailable + log.qty);
+                    
+                    // Mark log as returned
+                    log.returned = true;
+                    log.returnDate = new Date().toISOString().split('T')[0];
+
+                    saveToStorage();
+                    renderLogs();
+                    renderHomeEquipments();
+
+                    Swal.fire('รับคืนสำเร็จ!', 'อุปกรณ์ถูกนำกลับเข้าสู่คลังเรียบร้อย', 'success');
+                }
+            });
+        }
+
+        function deleteLog(logId) {
+            Swal.fire({
+                title: 'ต้องการลบประวัติรายการนี้?',
+                text: "การลบรายการนี้จะไม่ส่งผลต่อตัวเลขสต็อกอุปกรณ์ปัจจุบัน",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'ใช่, ลบประวัติ',
+                cancelButtonText: 'ยกเลิก'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    logs = logs.filter(x => x.id !== logId);
+                    saveToStorage();
+                    renderLogs();
+                    renderHomeEquipments();
+                    Swal.fire('ลบแล้ว!', 'ประวัติการทำรายการถูกลบออกแล้ว', 'success');
+                }
+            });
+        }
+    </script>
+</body>
+</html>
